@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/logo.png" alt="" width="96" align="right">
+
 # Leapmotor Mate Card
 
 A dashboard card for Leapmotor cars that are connected to Home Assistant through the

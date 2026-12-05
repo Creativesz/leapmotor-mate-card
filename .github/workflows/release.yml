@@ -21,6 +21,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The release notes are this version's section of CHANGELOG.md; HA shows them with the update.
+      - run: awk -v v="## ${GITHUB_REF_NAME}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md && test -s notes.md
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/leapmotor-mate-card.js
+          body_path: notes.md

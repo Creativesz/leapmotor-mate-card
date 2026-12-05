@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Leapmotor Mate Card</title>
+  <rect width="256" height="256" rx="56" fill="#111c2e"/>
+  <!-- battery ring: a gauge that is mostly full, open at the bottom -->
+  <circle cx="128" cy="128" r="92" fill="none" stroke="#24324a" stroke-width="14"
+    stroke-linecap="round" stroke-dasharray="462 116" transform="rotate(115 128 128)"/>
+  <circle cx="128" cy="128" r="92" fill="none" stroke="#22c55e" stroke-width="14"
+    stroke-linecap="round" stroke-dasharray="370 208" transform="rotate(115 128 128)"/>
+  <!-- the car from above -->
+  <g transform="translate(128 128)">
+    <rect x="-34" y="-62" width="68" height="124" rx="30" fill="#e2e8f0"/>
+    <path d="M-25 -30 Q0 -40 25 -30 L20 -12 Q0 -17 -20 -12 Z" fill="#111c2e"/>
+    <rect x="-20" y="-6" width="40" height="34" rx="9" fill="#1e293b"/>
+    <path d="M-20 34 Q0 30 20 34 L23 46 Q0 41 -23 46 Z" fill="#111c2e"/>
+    <rect x="-41" y="-40" width="7" height="20" rx="3" fill="#94a3b8"/>
+    <rect x="34" y="-40" width="7" height="20" rx="3" fill="#94a3b8"/>
+    <rect x="-41" y="22" width="7" height="20" rx="3" fill="#94a3b8"/>
+    <rect x="34" y="22" width="7" height="20" rx="3" fill="#94a3b8"/>
+    <!-- a charge bolt on the roof -->
+    <path d="M3 -2 L-8 13 L-1 13 L-4 25 L8 9 L1 9 Z" fill="#22c55e"/>
+  </g>
+</svg>
