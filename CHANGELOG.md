@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.8.0
+
+- Recent trips now come from the Mate add-on when the card can reach it: the same trips, places
+  and kWh/100km as Mate shows, from the energy the car itself measures instead of an estimate from
+  the battery percentage. Without the add-on (or for users who are not an administrator) the card
+  still works out trips from the history, as before.
+- The logo in the README no longer has the heading line running through it.
+
 ## v0.7.1
 
 - The windows button and the windows step in presets show a car door instead of a house window.

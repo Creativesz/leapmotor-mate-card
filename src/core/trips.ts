@@ -12,6 +12,10 @@ export interface Trip {
   from: string | null;
   to: string | null;
   ongoing: boolean;
+  /** Energy measured by the car (from the Mate add-on), not estimated from the battery %. */
+  measured?: boolean;
+  /** Mate's trip id. */
+  id?: string;
 }
 
 export interface TripOptions {

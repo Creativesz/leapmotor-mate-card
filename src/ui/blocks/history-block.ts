@@ -62,6 +62,8 @@ export abstract class HistoryBlock<Row> extends LitElement {
   ): TemplateResult;
 
   /** Optional extras: a heading with more than the title, content above the heading and below the list. */
+  /** Rows from elsewhere (the Mate add-on); null falls back to detecting them from history. */
+  protected external?(hass: HomeAssistant): Promise<Row[] | null>;
   protected renderTitle?(hass: HomeAssistant, ents: VehicleEntities): TemplateResult;
   protected renderBefore?(hass: HomeAssistant, ents: VehicleEntities): unknown;
   protected renderAfter?(hass: HomeAssistant, ents: VehicleEntities): unknown;
@@ -92,9 +94,14 @@ export abstract class HistoryBlock<Row> extends LitElement {
     const end = new Date();
     const start = new Date(end.getTime() - (this.config?.history_days ?? 7) * 86_400_000);
     try {
-      const series = ids.length ? await fetchHistory(hass, ids, start, end) : {};
+      const own = (await this.external?.(hass)) ?? null;
       if (gen !== this._gen) return;
-      this._rows = this.detect(series, ents, this.config ? capacityFor(this.config) : null);
+      if (own) this._rows = own;
+      else {
+        const series = ids.length ? await fetchHistory(hass, ids, start, end) : {};
+        if (gen !== this._gen) return;
+        this._rows = this.detect(series, ents, this.config ? capacityFor(this.config) : null);
+      }
       this._error = false;
     } catch {
       if (gen === this._gen) this._error = true;

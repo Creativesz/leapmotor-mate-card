@@ -4,6 +4,7 @@ import type { VehicleEntities } from '../../core/resolve';
 import type { LogicalKey } from '../../core/keys';
 import type { Series } from '../../core/history';
 import { detectTrips, type Trip } from '../../core/trips';
+import { fetchMateTrips } from '../../core/mate-trips';
 import { t } from '../../core/i18n';
 import { DASH, dateTimeText, numText } from './format';
 import { HistoryBlock, durationText, place, type Capacity } from './history-block';
@@ -18,6 +19,10 @@ export class LmcTrips extends HistoryBlock<Trip> {
 
   protected detect(series: Series, ents: VehicleEntities, capacity: Capacity) {
     return detectTrips(series, ents, { capacity });
+  }
+
+  protected external(hass: HomeAssistant) {
+    return fetchMateTrips(hass, this.count(this.config));
   }
 
   protected renderRow(
@@ -40,7 +45,7 @@ export class LmcTrips extends HistoryBlock<Trip> {
         <span class="details">
           <span>${durationText(hass, r.durationMin)}</span>
           <span>${c ? `${numText(hass, c.value, 1)} ${c.unit}` : DASH}</span>
-          ${estimate}
+          ${r.measured ? nothing : estimate}
         </span>
       </div>`;
   }
