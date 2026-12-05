@@ -1,0 +1,351 @@
+import { LitElement, css, html } from 'lit';
+import type { BlockName, HomeAssistant, LmcConfig, Preset, QuickActionId } from '../../types';
+import { FAMILIES, familyOf } from '../../core/capacity';
+import { CAR_COLORS, carColorHex, colorsFor } from '../../core/colors';
+import { resolveVehicle } from '../../core/resolve';
+import { DEFAULT_STYLE, STYLES } from '../../core/styles';
+import { t } from '../../core/i18n';
+import { ALL_QUICK_ACTIONS, DEFAULT_QUICK_ACTIONS, ICONS } from '../blocks/quick-actions';
+import { ALL_BLOCKS, configBlocks } from '../card';
+import './toggle-list';
+import './presets-editor';
+
+/** Shown in the number fields when unset, matching the blocks' own defaults. */
+const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
+
+// Only the accent is offered; the other colours (and radius, glow) still work from YAML.
+const COLOR_KEYS = ['accent'] as const;
+const PLAIN_KEYS = [
+  'device',
+  'name',
+  'style',
+  'vehicle_model',
+  'capacity_kwh',
+  'history_days',
+  'trips_count',
+  'charges_count',
+  'animations',
+] as const;
+type ImageMode = 'mate' | 'drawing' | 'url';
+const imageMode = (img?: string): ImageMode =>
+  !img || img === 'mate' ? 'mate' : img === 'drawing' ? 'drawing' : 'url';
+
+type FormData = Record<string, unknown>;
+type Rgb = [number, number, number];
+
+const toHex = (rgb: Rgb) => `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+function toRgb(hex?: string): Rgb | undefined {
+  // Non-#rrggbb values (css names, vars) stay untouched in config; the picker just shows empty.
+  const m = hex?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  return m ? ([1, 2, 3].map((i) => parseInt(m[i], 16)) as Rgb) : undefined;
+}
+
+const num = (extra: Record<string, unknown> = {}) => ({
+  selector: { number: { mode: 'box', ...extra } },
+});
+
+type Section = 'general' | 'appearance' | 'content' | 'advanced';
+
+const modelFamily = (c: LmcConfig): string | undefined =>
+  c.vehicle_model === 'custom' ? 'custom' : c.vehicle_model && familyOf(c.vehicle_model);
+
+function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[]> {
+  const mode = imageMode(config.image);
+  const family = modelFamily(config);
+  return {
+    general: [
+      {
+        name: 'device',
+        selector: { device: { filter: { manufacturer: 'Leapmotor', model: 'Vehicle' } } },
+      },
+      { name: 'name', selector: { text: {} } },
+      {
+        name: 'model_family',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              ...FAMILIES.map((f) => ({ value: f.id, label: f.label })),
+              { value: 'custom', label: t(hass, 'editor.custom_model') },
+            ],
+          },
+        },
+      },
+      ...(family && family !== 'custom'
+        ? [
+            {
+              name: 'vehicle_model',
+              selector: {
+                select: {
+                  mode: 'dropdown',
+                  options: (FAMILIES.find((f) => f.id === family)?.variants ?? []).map((m) => ({
+                    value: m.id,
+                    label: m.label.split(' — ')[1],
+                  })),
+                },
+              },
+            },
+          ]
+        : []),
+      ...(config.vehicle_model === 'custom'
+        ? [
+            {
+              name: 'capacity_kwh',
+              ...num({ min: 1, max: 200, step: 0.1, unit_of_measurement: 'kWh' }),
+            },
+          ]
+        : []),
+    ],
+    appearance: [
+      {
+        name: 'style',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'mate', label: 'Mate' },
+              { value: 'clean', label: 'Clean' },
+              { value: 'neon', label: 'Neon' },
+              { value: 'app', label: 'App' },
+            ],
+          },
+        },
+      },
+      {
+        name: 'image_mode',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: (['mate', 'drawing', 'url'] as const).map((m) => ({
+              value: m,
+              label: t(hass, `editor.image.${m}`),
+            })),
+          },
+        },
+      },
+      ...(mode === 'url' ? [{ name: 'image_url', selector: { text: {} } }] : []),
+      {
+        name: 'car_color',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              ...colorsFor(config.vehicle_model).map((c) => ({ value: c.id, label: c.name })),
+              { value: 'custom', label: t(hass, 'editor.car_color_option_custom') },
+            ],
+          },
+        },
+      },
+      ...(toRgb(config.car_color)
+        ? [{ name: 'car_color_custom', selector: { color_rgb: {} } }]
+        : []),
+      { name: 'accent_custom', selector: { boolean: {} } },
+      ...(config.colors?.accent !== undefined
+        ? [{ name: 'color_accent', selector: { color_rgb: {} } }]
+        : []),
+      { name: 'animations', selector: { boolean: {} } },
+    ],
+    content: [
+      { name: 'trips_count', ...num({ min: 1, max: 50 }) },
+      { name: 'charges_count', ...num({ min: 1, max: 50 }) },
+      { name: 'history_days', ...num({ min: 1, max: 90 }) },
+    ],
+    advanced: [
+      { name: 'tyre_min', ...num({ min: 1, max: 4, step: 0.05, unit_of_measurement: 'bar' }) },
+      { name: 'tyre_max', ...num({ min: 1, max: 4, step: 0.05, unit_of_measurement: 'bar' }) },
+    ],
+  };
+}
+
+function formData(c: LmcConfig): FormData {
+  const d: FormData = {};
+  for (const k of PLAIN_KEYS) d[k] = c[k];
+  d.style = c.style ?? DEFAULT_STYLE;
+  for (const [k, v] of Object.entries(DEFAULTS)) d[k] ??= v;
+  d.model_family = modelFamily(c);
+  for (const k of COLOR_KEYS) d[`color_${k}`] = toRgb(c.colors?.[k]);
+  d.accent_custom = c.colors?.accent !== undefined;
+  d.image_mode = imageMode(c.image);
+  d.image_url = d.image_mode === 'url' ? c.image : undefined;
+  const custom = toRgb(c.car_color);
+  d.car_color = custom
+    ? 'custom'
+    : CAR_COLORS.some((x) => x.id === c.car_color)
+      ? c.car_color
+      : undefined;
+  d.car_color_custom = custom;
+  d.tyre_min = c.tyre_range?.[0];
+  d.tyre_max = c.tyre_range?.[1];
+  return d;
+}
+
+/** Drops undefined values (and empty strings) so cleared fields leave the YAML. */
+function clean<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as T;
+}
+
+export class LeapmotorMateCardEditor extends LitElement {
+  static properties = {
+    hass: { attribute: false },
+    _config: { state: true },
+  };
+
+  hass?: HomeAssistant;
+  private _config?: LmcConfig;
+
+  setConfig(config: LmcConfig): void {
+    this._config = config;
+  }
+
+  private _emit(config: LmcConfig) {
+    this._config = config;
+    this.dispatchEvent(
+      new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }),
+    );
+  }
+
+  private _patch(patch: Partial<LmcConfig>) {
+    this._emit(clean({ ...this._config!, ...patch }));
+  }
+
+  private _formChanged(e: CustomEvent<{ value: FormData }>) {
+    e.stopPropagation();
+    const config = this._config!;
+    const before = formData(config);
+    const v = e.detail.value;
+    // Only fields the user touched change, so values the form cannot show (e.g. "red") survive.
+    const changed = (k: string) => JSON.stringify(v[k]) !== JSON.stringify(before[k]);
+    const next: Record<string, unknown> = { ...config };
+    for (const k of PLAIN_KEYS) if (changed(k)) next[k] = v[k];
+    if (changed('model_family')) {
+      const f = v.model_family as string | undefined;
+      // A new model starts on its first battery; the second field then offers the others.
+      next.vehicle_model =
+        f === 'custom' ? 'custom' : FAMILIES.find((x) => x.id === f)?.variants[0].id;
+    }
+    if (next.vehicle_model !== 'custom') delete next.capacity_kwh;
+    if (changed('car_color')) {
+      // Custom starts from the current paint, so the picker opens on a sensible colour.
+      next.car_color = v.car_color === 'custom' ? (carColorHex(config) ?? '#888888') : v.car_color;
+    } else if (changed('car_color_custom')) {
+      const rgb = v.car_color_custom as Rgb | undefined;
+      next.car_color = rgb ? toHex(rgb) : undefined;
+    }
+
+    if (changed('image_mode')) {
+      // Own picture starts empty; the URL field appears and stays until a URL is typed.
+      next.image =
+        v.image_mode === 'mate' ? undefined : v.image_mode === 'drawing' ? 'drawing' : 'https://';
+    } else if (changed('image_url')) {
+      next.image = (v.image_url as string | undefined) || 'https://';
+    }
+
+    if (changed('tyre_min') || changed('tyre_max')) {
+      const min = v.tyre_min as number | undefined;
+      const max = v.tyre_max as number | undefined;
+      next.tyre_range =
+        min === undefined && max === undefined ? undefined : [min ?? 2.2, max ?? 2.9];
+    }
+
+    const colors: Record<string, unknown> = { ...config.colors };
+    for (const k of COLOR_KEYS) {
+      if (changed(`color_${k}`)) {
+        const rgb = v[`color_${k}`] as Rgb | undefined;
+        colors[k] = rgb ? toHex(rgb) : undefined;
+      }
+    }
+    if (changed('accent_custom')) {
+      // Switching it on starts from the style's own accent, so nothing jumps to black.
+      const dark = this.hass?.themes?.darkMode ?? true;
+      const own = STYLES[config.style ?? DEFAULT_STYLE][dark ? 'dark' : 'light']['--lmc-accent'];
+      colors.accent = v.accent_custom ? (own.startsWith('#') ? own : '#22c55e') : undefined;
+    }
+    const c = clean(colors);
+    next.colors = Object.keys(c).length ? c : undefined;
+    this._emit(clean(next) as unknown as LmcConfig);
+  }
+
+  render() {
+    const config = this._config;
+    const hass = this.hass;
+    if (!config || !hass) return html``;
+    const sch = schema(config, hass);
+    const res = resolveVehicle(hass, config);
+    const form = (sec: Section) =>
+      html`<ha-form
+        .hass=${hass}
+        .data=${formData(config)}
+        .schema=${sch[sec]}
+        .computeLabel=${(s: { name: string }) => t(hass, `editor.${s.name}`)}
+        @value-changed=${this._formChanged}
+      ></ha-form>`;
+    const panel = (key: string, body: unknown, expanded = false) =>
+      html`<ha-expansion-panel
+        outlined
+        data-section=${key}
+        .header=${t(hass, `editor.section.${key}`)}
+        .expanded=${expanded}
+      >
+        <div class="body">${body}</div>
+      </ha-expansion-panel>`;
+    return html`
+      ${panel('general', form('general'), true)} ${panel('appearance', form('appearance'))}
+      ${panel(
+        'content',
+        html`<p class="help">${t(hass, 'editor.content_help')}</p>
+          <lmc-toggle-list
+            class="blocks"
+            .hass=${hass}
+            .items=${ALL_BLOCKS.map((b) => ({ id: b, label: t(hass, `editor.block.${b}`) }))}
+            .on=${configBlocks(config.blocks)}
+            @lmc-change=${(e: CustomEvent<BlockName[]>) => this._patch({ blocks: e.detail })}
+          ></lmc-toggle-list>
+          ${form('content')}`,
+      )}
+      ${panel(
+        'quick_actions',
+        html`<p class="help">${t(hass, 'editor.quick_actions_help')}</p>
+          <lmc-toggle-list
+            class="qa"
+            .hass=${hass}
+            .items=${ALL_QUICK_ACTIONS.map((id) => ({ id, label: t(hass, `qa.${id}`), icon: ICONS[id] }))}
+            .on=${config.quick_actions ?? DEFAULT_QUICK_ACTIONS}
+            @lmc-change=${(e: CustomEvent<QuickActionId[]>) =>
+              this._patch({ quick_actions: e.detail })}
+          ></lmc-toggle-list>`,
+      )}
+      ${panel(
+        'presets',
+        html`<p class="help">${t(hass, 'editor.presets_help')}</p>
+          <lmc-presets-editor
+            .hass=${hass}
+            .presets=${config.presets ?? []}
+            .ents=${res.ok ? res.entities : undefined}
+            @lmc-change=${(e: CustomEvent<Preset[]>) =>
+              this._patch({ presets: e.detail.length ? e.detail : undefined })}
+          ></lmc-presets-editor>`,
+      )}
+      ${panel('advanced', form('advanced'))}
+    `;
+  }
+
+  static styles = css`
+    ha-expansion-panel {
+      display: block;
+      margin-bottom: 8px;
+    }
+    .body {
+      display: grid;
+      gap: 12px;
+      padding: 8px 0;
+    }
+    .help {
+      margin: 0;
+      color: var(--secondary-text-color);
+      font-size: 0.875em;
+    }
+  `;
+}
+
+if (!customElements.get('leapmotor-mate-card-editor'))
+  customElements.define('leapmotor-mate-card-editor', LeapmotorMateCardEditor);

@@ -1,0 +1,29 @@
+import { LeapmotorMateCard } from './ui/card';
+import { LmcConfirmDialog } from './ui/confirm-dialog';
+import './ui/blocks/header';
+import './ui/blocks/status-list';
+import './ui/blocks/car';
+import './ui/blocks/location';
+import './ui/blocks/presets';
+import './ui/blocks/quick-actions';
+import './ui/blocks/trips';
+import './ui/blocks/charges';
+import './ui/blocks/v2l';
+import './ui/editor/editor';
+
+if (!customElements.get('leapmotor-mate-card')) {
+  customElements.define('leapmotor-mate-card', LeapmotorMateCard);
+}
+if (!customElements.get('lmc-confirm-dialog')) {
+  customElements.define('lmc-confirm-dialog', LmcConfirmDialog);
+}
+
+window.customCards ??= [];
+if (!window.customCards.some((c) => c.type === 'leapmotor-mate-card')) {
+  window.customCards.push({
+    type: 'leapmotor-mate-card',
+    name: 'Leapmotor Mate Card',
+    description: 'Status, climate presets and history for Leapmotor vehicles',
+    preview: true,
+  });
+}

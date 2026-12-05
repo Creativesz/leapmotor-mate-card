@@ -1,0 +1,203 @@
+import { LitElement, css, html, nothing } from 'lit';
+import { styleMap } from 'lit/directives/style-map.js';
+import type { HomeAssistant, LmcConfig, Preset, PresetStep, StepState } from '../../types';
+import type { VehicleEntities } from '../../core/resolve';
+import { runSteps } from '../../core/commands';
+import { t } from '../../core/i18n';
+import { blockStyles, confirm, numText } from './format';
+
+const ICON: Record<StepState, string> = {
+  pending: '○',
+  running: '…',
+  done: '✓',
+  failed: '✗',
+  skipped: '–',
+};
+
+function stepName(hass: HomeAssistant, step: PresetStep): string {
+  const onOff = (on: boolean) => t(hass, on ? 'step.on' : 'step.off');
+  switch (step.type) {
+    case 'target_temp':
+    case 'fan_level':
+      return t(hass, `step.${step.type}`, {
+        value: numText(hass, step.value, Number.isInteger(step.value) ? 0 : 1),
+      });
+    case 'recirculation':
+      return t(hass, 'step.recirculation', { state: onOff(step.on) });
+    case 'ac_mode':
+      return t(hass, `step.ac_mode.${step.mode}`);
+    case 'heat':
+      return t(hass, `step.heat.${step.target}`, { state: onOff(step.on) });
+    case 'preheat_battery':
+      return t(hass, 'step.preheat_battery');
+  }
+}
+
+interface Run {
+  preset: Preset;
+  states: StepState[];
+  error?: { index: number; message: string };
+  unavailable?: boolean;
+}
+
+export class LmcPresets extends LitElement {
+  static properties = {
+    hass: { attribute: false },
+    ents: { attribute: false },
+    config: { attribute: false },
+    _run: { state: true },
+  };
+
+  hass?: HomeAssistant;
+  ents?: VehicleEntities;
+  config?: LmcConfig;
+  private _run?: Run;
+  private _busy = false;
+  private _closeTimer?: ReturnType<typeof setTimeout>;
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._closeTimer);
+  }
+
+  private async _tap(preset: Preset) {
+    const hass = this.hass!;
+    // Busy before asking, so a double tap cannot open two dialogs or start two runs.
+    if (this._busy) return;
+    this._busy = true;
+    try {
+      if (
+        preset.confirm &&
+        !(await confirm(this, t(hass, 'confirm.preset', { name: preset.name })))
+      )
+        return;
+      clearTimeout(this._closeTimer);
+      let last: StepState[] = [];
+      const ok = await runSteps(hass, preset.steps, this.ents!, (states, error) => {
+        last = states;
+        this._run = { preset, states, error };
+      });
+      // runSteps reports success even when every step was skipped: nothing was done.
+      if (last.every((s) => s === 'skipped')) {
+        this._run = { preset, states: last, unavailable: true };
+      } else if (ok) {
+        this._closeTimer = setTimeout(() => (this._run = undefined), 5000);
+      }
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  render() {
+    const { hass } = this;
+    const presets = this.config?.presets ?? [];
+    if (!hass || !this.ents || !presets.length) return nothing;
+    const run = this._run;
+    return html`<div class="block">
+      <div class="presets">
+        ${presets.map(
+          (p) =>
+            html`<button
+              class="preset"
+              style=${styleMap(p.color ? { '--lmc-preset-color': p.color } : {})}
+              aria-label=${p.name}
+              @click=${() => void this._tap(p)}
+            >
+              ${p.icon ? html`<ha-icon .icon=${p.icon}></ha-icon>` : html`<span class="dot"></span>`}
+              <span>${p.name}</span>
+            </button>`,
+        )}
+      </div>
+      ${
+        run
+          ? html`<ul class="progress" role="status" aria-label=${run.preset.name}>
+              ${run.preset.steps.map((step, i) => {
+                const state = run.states[i] ?? 'pending';
+                return html`<li class="step ${state}">
+                  <span class="icon" role="img" aria-label=${t(hass, `step.state.${state}`)}
+                    >${ICON[state]}</span
+                  >
+                  <span>${stepName(hass, step)}</span>
+                  ${
+                    run.error?.index === i
+                      ? html`<span class="message">${run.error.message}</span>`
+                      : nothing
+                  }
+                </li>`;
+              })}
+              ${
+                run.unavailable
+                  ? html`<li class="message">${t(hass, 'presets.unavailable')}</li>`
+                  : nothing
+              }
+            </ul>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  static styles = [
+    blockStyles,
+    css`
+      .presets {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+      }
+      .preset {
+        --mark: var(--lmc-preset-color, var(--lmc-c-accent));
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 16px 0 12px;
+        border-radius: 20px;
+        border: 1px solid var(--lmc-line);
+        background: var(--lmc-surface-2);
+        font-size: 0.875em;
+        font-weight: 500;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        margin: 0 2px;
+        border-radius: 50%;
+        background: var(--mark);
+      }
+      ha-icon {
+        --mdc-icon-size: 18px;
+        color: var(--mark);
+      }
+      .progress {
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.875em;
+      }
+      .step {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 2px 0;
+      }
+      .icon {
+        width: 1em;
+        text-align: center;
+      }
+      .done .icon {
+        color: var(--lmc-c-ok);
+      }
+      .failed,
+      .message {
+        color: var(--lmc-c-alert);
+      }
+      .skipped,
+      .pending {
+        color: var(--lmc-c-muted);
+      }
+    `,
+  ];
+}
+
+if (!customElements.get('lmc-presets')) customElements.define('lmc-presets', LmcPresets);

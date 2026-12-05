@@ -1,0 +1,234 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../../src/leapmotor-mate-card';
+import type { ConfirmDetail } from '../../src/ui/confirm-dialog';
+import type { HomeAssistant, LmcConfig, Preset } from '../../src/types';
+import { resolveVehicle } from '../../src/core/resolve';
+import { fakeHass } from '../fixtures/hass';
+
+const P = 'leapmotor_mate_123456';
+const base: LmcConfig = { type: 'custom:leapmotor-mate-card' };
+
+type Block = HTMLElement & { updateComplete: Promise<boolean>; hass: HomeAssistant };
+
+async function mount(tag: string, hass: HomeAssistant, config: Partial<LmcConfig> = {}) {
+  const res = resolveVehicle(hass, base);
+  if (!res.ok) throw new Error('no vehicle');
+  const el = document.createElement(tag) as Block & Record<string, unknown>;
+  el.hass = hass;
+  el.ents = res.entities;
+  el.config = { ...base, ...config };
+  document.body.appendChild(el);
+  await el.updateComplete;
+  return el;
+}
+
+const root = (el: Block) => el.shadowRoot!;
+const text = (el: Block) => root(el).textContent!.replace(/\s+/g, ' ');
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+function answerConfirm(el: Block, answer: boolean, before?: () => void) {
+  const asked = vi.fn();
+  el.addEventListener('lmc-confirm', (e) => {
+    const d = (e as CustomEvent<ConfirmDetail>).detail;
+    asked(d.text);
+    before?.();
+    d.resolve(answer);
+  });
+  return asked;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+});
+
+describe('lmc-quick-actions', () => {
+  const button = (el: Block, id: string) =>
+    root(el).querySelector<HTMLButtonElement>(`button.action.${id}`);
+
+  it('unlock calls nothing until the dialog resolves true', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-quick-actions', hass);
+    let resolve!: (ok: boolean) => void;
+    el.addEventListener('lmc-confirm', (e) => {
+      resolve = (e as CustomEvent<ConfirmDetail>).detail.resolve;
+    });
+    button(el, 'unlock')!.click();
+    await flush();
+    expect(resolve).toBeDefined();
+    expect(hass.callService).not.toHaveBeenCalled();
+    hass.states[`lock.${P}_door_lock`].state = 'unlocked';
+    resolve(true);
+    await vi.waitFor(() =>
+      expect(hass.callService).toHaveBeenCalledWith('lock', 'unlock', undefined, {
+        entity_id: `lock.${P}_door_lock`,
+      }),
+    );
+  });
+
+  it('a cancelled dialog makes no service call', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-quick-actions', hass);
+    const asked = answerConfirm(el, false);
+    button(el, 'unlock')!.click();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledWith('Unlock the car?'));
+    await flush();
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it('a double tap opens only one dialog', async () => {
+    const el = await mount('lmc-quick-actions', fakeHass());
+    const asked = vi.fn();
+    el.addEventListener('lmc-confirm', asked);
+    button(el, 'unlock')!.click();
+    button(el, 'unlock')!.click();
+    await flush();
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it('find_car runs without confirmation', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-quick-actions', hass);
+    const asked = answerConfirm(el, true);
+    button(el, 'find_car')!.click();
+    await vi.waitFor(() =>
+      expect(hass.callService).toHaveBeenCalledWith('button', 'press', undefined, {
+        entity_id: `button.${P}_find_car`,
+      }),
+    );
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  const line = (el: Block) => root(el).querySelector('.line')!.textContent!.trim();
+
+  it('lock shows Sending… until the lock reports locked', async () => {
+    const hass = fakeHass({ states: { [`lock.${P}_door_lock`]: 'unlocked' } });
+    const el = await mount('lmc-quick-actions', hass);
+    expect(line(el)).toBe('Ready for a new command');
+    button(el, 'lock')!.click();
+    await vi.waitFor(() => expect(line(el)).toBe('Sending…'));
+    expect(button(el, 'lock')!.getAttribute('aria-label')).toBe('Lock: Sending…');
+    hass.states[`lock.${P}_door_lock`].state = 'locked';
+    await vi.waitFor(() => expect(line(el)).toBe('Sent'), { timeout: 2000 });
+  });
+
+  it('a failed command says Failed', async () => {
+    const hass = fakeHass();
+    hass.callService = vi.fn().mockRejectedValue(new Error('offline'));
+    const el = await mount('lmc-quick-actions', hass);
+    button(el, 'find_car')!.click();
+    await vi.waitFor(() => expect(line(el)).toBe('Failed'));
+  });
+
+  it('the lock button matching the car is lit', async () => {
+    const el = await mount('lmc-quick-actions', fakeHass());
+    expect(button(el, 'lock')!.classList.contains('on')).toBe(true);
+    expect(button(el, 'lock')!.getAttribute('aria-pressed')).toBe('true');
+    expect(button(el, 'unlock')!.classList.contains('on')).toBe(false);
+    document.body.innerHTML = '';
+    const open = await mount(
+      'lmc-quick-actions',
+      fakeHass({ states: { [`lock.${P}_door_lock`]: 'unlocked' } }),
+    );
+    expect(button(open, 'unlock')!.classList.contains('on')).toBe(true);
+    expect(button(open, 'lock')!.classList.contains('on')).toBe(false);
+  });
+
+  it('Dutch ready line', async () => {
+    const hass = fakeHass();
+    hass.locale = { language: 'nl' };
+    expect(line(await mount('lmc-quick-actions', hass))).toBe('Klaar voor een nieuw commando');
+  });
+
+  it('hides an action whose entity is missing, and ignores unknown ids', async () => {
+    const hass = fakeHass({ states: { [`button.${P}_find_car`]: null } });
+    const el = await mount('lmc-quick-actions', hass, {
+      quick_actions: ['find_car', 'lock', 'battery' as never],
+    });
+    expect(button(el, 'find_car')).toBeNull();
+    expect(button(el, 'battery')).toBeNull();
+    expect(root(el).querySelectorAll('button.action')).toHaveLength(1);
+  });
+
+  it('renders the default actions as labelled buttons', async () => {
+    const el = await mount('lmc-quick-actions', fakeHass());
+    const buttons = root(el).querySelectorAll('button.action');
+    expect(buttons).toHaveLength(6);
+    for (const b of buttons) expect(b.getAttribute('aria-label')).toBeTruthy();
+  });
+});
+
+describe('lmc-presets', () => {
+  const warm: Preset = {
+    id: 'warm',
+    name: 'Warm up',
+    steps: [
+      { type: 'target_temp', value: 21 },
+      { type: 'fan_level', value: 3 },
+    ],
+  };
+  const tap = (el: Block) => root(el).querySelector<HTMLButtonElement>('button.preset')!.click();
+
+  it('renders nothing without presets', async () => {
+    const el = await mount('lmc-presets', fakeHass());
+    expect(root(el).querySelector('button')).toBeNull();
+  });
+
+  it('a failing second step shows its name and the error', async () => {
+    vi.useFakeTimers();
+    const hass = fakeHass();
+    hass.callService = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce({ code: 'x', message: 'Car offline' });
+    const el = await mount('lmc-presets', hass, { presets: [warm] });
+    tap(el);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(root(el).querySelector('.step.failed')).not.toBeNull();
+    const failed = root(el).querySelector('.step.failed')!.textContent!;
+    expect(failed).toContain('Fan level 3');
+    expect(failed).toContain('Car offline');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(root(el).querySelector('.progress')).not.toBeNull();
+  });
+
+  it('closes the progress list 5 s after success', async () => {
+    vi.useFakeTimers();
+    const hass = fakeHass();
+    const el = await mount('lmc-presets', hass, { presets: [warm] });
+    tap(el);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(root(el).querySelectorAll('.step.done')).toHaveLength(2);
+    expect(text(el)).toContain('Temperature 21 °C');
+    // Success at 1.5 s (second step after the step delay); 4.5 s later it is still open.
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(root(el).querySelector('.progress')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(root(el).querySelector('.progress')).toBeNull();
+  });
+
+  it('asks first when preset.confirm and does nothing when cancelled', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-presets', hass, { presets: [{ ...warm, confirm: true }] });
+    const asked = answerConfirm(el, false);
+    tap(el);
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+    await flush();
+    expect(hass.callService).not.toHaveBeenCalled();
+    expect(root(el).querySelector('.progress')).toBeNull();
+  });
+
+  it('all steps skipped shows unavailable and stays open', async () => {
+    vi.useFakeTimers();
+    const hass = fakeHass({
+      states: { [`number.${P}_ac_target_temperature`]: null, [`number.${P}_fan_level`]: null },
+    });
+    const el = await mount('lmc-presets', hass, { presets: [warm] });
+    tap(el);
+    await vi.waitFor(() => expect(root(el).querySelectorAll('.step.skipped')).toHaveLength(2));
+    expect(text(el)).toContain('Not available on this car');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(root(el).querySelector('.progress')).not.toBeNull();
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+});

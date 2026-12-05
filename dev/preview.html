@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leapmotor Mate card preview</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: Roboto, 'Segoe UI', system-ui, sans-serif;
+        background: #888;
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 24px;
+      }
+      figure {
+        margin: 0;
+        padding: 16px;
+        border-radius: 8px;
+      }
+      figcaption {
+        margin-bottom: 8px;
+        font:
+          13px system-ui,
+          sans-serif;
+        opacity: 0.7;
+      }
+      .synthwave {
+        background: #1d1a2a;
+        color: #fff;
+        --primary-color: #f92aad;
+        --card-background-color: #262335;
+        --secondary-background-color: #2f2a44;
+        --primary-text-color: #ffffff;
+        --secondary-text-color: #bcb6d0;
+        --success-color: #72f1b8;
+        --warning-color: #fede5d;
+        --error-color: #fe4450;
+        --ha-card-border-radius: 12px;
+      }
+      .ha-light {
+        background: #fafafa;
+        --primary-color: #03a9f4;
+        --card-background-color: #ffffff;
+        --secondary-background-color: #e5e5e5;
+        --primary-text-color: #212121;
+        --secondary-text-color: #727272;
+        --success-color: #2e7d32;
+        --warning-color: #b45309;
+        --error-color: #db4437;
+        --ha-card-border-radius: 12px;
+      }
+      .mate {
+        background: #0b1220;
+        color: #fff;
+      }
+      .dark {
+        background: #111;
+      }
+      .light {
+        background: #e9ecf1;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="cards"></main>
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>

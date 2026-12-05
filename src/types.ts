@@ -1,0 +1,121 @@
+export type StyleName = 'mate' | 'clean' | 'neon' | 'app';
+export type BlockName =
+  | 'header'
+  | 'status'
+  | 'car'
+  | 'location'
+  | 'presets'
+  | 'quick_actions'
+  | 'trips'
+  | 'charges'
+  | 'v2l';
+export interface LmcColors {
+  accent?: string;
+  background?: string;
+  surface?: string;
+  text?: string;
+  ok?: string;
+  warning?: string;
+  alert?: string;
+  radius?: number;
+  glow?: boolean;
+}
+export type PresetStep =
+  | { type: 'target_temp'; value: number }
+  | { type: 'fan_level'; value: number }
+  | { type: 'recirculation'; on: boolean }
+  | {
+      type: 'ac_mode';
+      mode: 'auto' | 'off' | 'quick_heat' | 'quick_cool' | 'quick_ventilation' | 'defrost';
+    }
+  | { type: 'heat'; target: 'driver_seat' | 'passenger_seat' | 'steering' | 'mirror'; on: boolean }
+  | { type: 'preheat_battery' };
+export interface Preset {
+  id: string;
+  name: string;
+  icon?: string;
+  color?: string;
+  confirm?: boolean;
+  steps: PresetStep[];
+}
+export type QuickActionId =
+  | 'lock'
+  | 'unlock'
+  | 'find_car'
+  | 'open_trunk'
+  | 'close_trunk'
+  | 'open_windows'
+  | 'close_windows'
+  | 'preheat_battery'
+  | 'unlock_charge_cable'
+  | 'open_sunshade'
+  | 'close_sunshade';
+export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+export interface LmcConfig {
+  type: 'custom:leapmotor-mate-card';
+  device?: string;
+  name?: string;
+  style?: StyleName;
+  colors?: LmcColors;
+  blocks?: BlockName[];
+  entities?: Record<string, string>;
+  vehicle_model?: string;
+  capacity_kwh?: number;
+  history_days?: number;
+  trips_count?: number;
+  charges_count?: number;
+  tyre_range?: [number, number];
+  presets?: Preset[];
+  quick_actions?: QuickActionId[];
+  animations?: boolean;
+  /** Paint colour: an id from CAR_COLORS or a custom `#rrggbb`. */
+  car_color?: string;
+  /** Car picture URL, e.g. /local/b05.png; the drawn diagram shows when unset. */
+  image?: string;
+}
+
+// Minimal local subset of Home Assistant's frontend `hass` object.
+export interface HassEntity {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, unknown>;
+  last_changed: string;
+  last_updated: string;
+}
+export interface HomeAssistant {
+  states: Record<string, HassEntity>;
+  entities: Record<
+    string,
+    { entity_id: string; device_id?: string | null; platform: string; hidden?: boolean }
+  >;
+  devices: Record<
+    string,
+    {
+      id: string;
+      name: string | null;
+      name_by_user?: string | null;
+      manufacturer: string | null;
+      model: string | null;
+    }
+  >;
+  locale: { language: string; time_zone?: string };
+  config?: { time_zone: string };
+  language: string;
+  themes: { darkMode: boolean };
+  callService(
+    domain: string,
+    service: string,
+    data?: Record<string, unknown>,
+    target?: Record<string, unknown>,
+  ): Promise<unknown>;
+  callWS<T>(msg: Record<string, unknown>): Promise<T>;
+}
+
+declare global {
+  interface Window {
+    customCards?: { type: string; name: string; description?: string; preview?: boolean }[];
+    loadCardHelpers?: () => Promise<{
+      createCardElement(config: Record<string, unknown>): HTMLElement & { hass?: HomeAssistant };
+    }>;
+  }
+}

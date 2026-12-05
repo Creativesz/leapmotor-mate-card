@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 170">
+  <!-- Generic hatchback silhouette for the preview harness; not any real model. -->
+  <path d="M28 118 L34 92 Q40 80 62 76 L122 68 L168 36 Q178 30 196 30 L284 30 Q300 30 310 40 L344 74 Q370 80 378 92 L382 118 Q382 126 372 126 L28 126 Q22 126 28 118 Z" fill="#9aa3ad" stroke="#5d6670" stroke-width="2"/>
+  <path d="M136 70 L176 42 Q182 38 192 38 L236 38 L236 70 Z" fill="#2b3440"/>
+  <path d="M246 38 L282 38 Q294 38 302 46 L328 72 L246 72 Z" fill="#2b3440"/>
+  <path d="M40 100 L380 100" stroke="#5d6670" stroke-width="1.5"/>
+  <circle cx="102" cy="126" r="26" fill="#1f2630"/>
+  <circle cx="102" cy="126" r="12" fill="#6b7480"/>
+  <circle cx="306" cy="126" r="26" fill="#1f2630"/>
+  <circle cx="306" cy="126" r="12" fill="#6b7480"/>
+</svg>

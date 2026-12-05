@@ -1,0 +1,400 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import '../../src/leapmotor-mate-card';
+import type { HomeAssistant, LmcConfig } from '../../src/types';
+import { fakeHass } from '../fixtures/hass';
+
+const P = 'leapmotor_mate_123456';
+const base: LmcConfig = { type: 'custom:leapmotor-mate-card' };
+
+type Editor = HTMLElement & {
+  hass?: HomeAssistant;
+  setConfig(c: LmcConfig): void;
+  updateComplete: Promise<boolean>;
+};
+type Form = HTMLElement & { data: Record<string, unknown>; schema: { name: string }[] };
+
+async function mount(config: LmcConfig, hass = fakeHass()) {
+  const el = document.createElement('leapmotor-mate-card-editor') as Editor;
+  el.hass = hass;
+  el.setConfig(config);
+  document.body.appendChild(el);
+  await el.updateComplete;
+  const events: LmcConfig[] = [];
+  el.addEventListener('config-changed', (e) => {
+    const ev = e as CustomEvent<{ config: LmcConfig }>;
+    expect(ev.bubbles && ev.composed).toBe(true);
+    events.push(ev.detail.config);
+  });
+  return { el, events, last: () => events[events.length - 1] };
+}
+
+// The editor has one ha-form per section, all on the same data; this joins their schemas.
+const form = (el: Editor): Form => {
+  const all = [...el.shadowRoot!.querySelectorAll('ha-form')] as Form[];
+  return Object.assign(all[0], { schema: all.flatMap((f) => f.schema) });
+};
+async function formChange(el: Editor, patch: Record<string, unknown>) {
+  const f = el.shadowRoot!.querySelector('ha-form') as Form;
+  f.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...f.data, ...patch } } }));
+  await el.updateComplete;
+}
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+describe('leapmotor-mate-card-editor', () => {
+  it('is the card config element', async () => {
+    const Card = customElements.get('leapmotor-mate-card') as unknown as {
+      getConfigElement(): HTMLElement;
+    };
+    expect(Card.getConfigElement().tagName.toLowerCase()).toBe('leapmotor-mate-card-editor');
+  });
+
+  it('changing the style fires config-changed with style neon and keeps other keys', async () => {
+    const { el, last } = await mount({ ...base, name: 'Mine', trips_count: 3 });
+    await formChange(el, { style: 'neon' });
+    expect(last()).toEqual({ ...base, name: 'Mine', trips_count: 3, style: 'neon' });
+  });
+
+  it('shows mate for a config without a style, and offers it first', async () => {
+    const { el, events } = await mount(base);
+    expect(form(el).data.style).toBe('mate');
+    const style = form(el).schema.find((x) => x.name === 'style') as unknown as {
+      selector: { select: { options: { value: string }[] } };
+    };
+    expect(style.selector.select.options[0].value).toBe('mate');
+    await formChange(el, { name: 'Car' });
+    expect(events[0].style).toBeUndefined();
+  });
+
+  it('car picture: Mate by default, drawing, or an own URL', async () => {
+    const { el, last } = await mount(base);
+    expect(form(el).data.image_mode).toBe('mate');
+    expect(form(el).schema.some((x) => x.name === 'image_url')).toBe(false);
+    await formChange(el, { image_mode: 'drawing' });
+    expect(last().image).toBe('drawing');
+    el.setConfig(last());
+    await el.updateComplete;
+    await formChange(el, { image_mode: 'url' });
+    el.setConfig(last());
+    await el.updateComplete;
+    expect(form(el).schema.some((x) => x.name === 'image_url')).toBe(true);
+    await formChange(el, { image_url: '/local/b05.png' });
+    expect(last().image).toBe('/local/b05.png');
+    await formChange(el, { image_mode: 'mate' });
+    expect(last()).not.toHaveProperty('image');
+  });
+
+  it('keeps keys the editor does not know', async () => {
+    const cfg = { ...base, entities: { range: 'sensor.x' }, extra: 1 } as LmcConfig;
+    const { el, last } = await mount(cfg);
+    await formChange(el, { name: 'Car' });
+    expect(last()).toEqual({ ...cfg, name: 'Car' });
+  });
+
+  it('colour fields convert rgb to hex and back, and clearing removes colors', async () => {
+    const { el, last } = await mount({ ...base, colors: { radius: 8 } });
+    await formChange(el, { color_accent: [255, 0, 0] });
+    expect(last().colors).toEqual({ radius: 8, accent: '#ff0000' });
+    el.setConfig(last());
+    await el.updateComplete;
+    expect(form(el).data.color_accent).toEqual([255, 0, 0]);
+    await formChange(el, { color_accent: undefined });
+    expect(last()).toEqual({ ...base, colors: { radius: 8 } });
+    expect(form(el).schema.map((x) => x.name)).not.toContain('color_background');
+  });
+
+  it('shows capacity_kwh only for custom and drops it when leaving custom', async () => {
+    const { el, last } = await mount({ ...base, vehicle_model: 'custom', capacity_kwh: 60 });
+    expect(form(el).schema.map((s) => s.name)).toContain('capacity_kwh');
+    await formChange(el, { vehicle_model: 'b05-56' });
+    expect(last()).toEqual({ ...base, vehicle_model: 'b05-56' });
+    expect(form(el).schema.map((s) => s.name)).not.toContain('capacity_kwh');
+  });
+
+  type Options = { selector: { select: { options: { value: string; label: string }[] } } };
+  const carColorOptions = (el: Editor) =>
+    (form(el).schema.find((s) => s.name === 'car_color') as unknown as Options).selector.select
+      .options;
+
+  it('car colour offers the paint colours of the selected model plus Custom', async () => {
+    const { el } = await mount({ ...base, vehicle_model: 'b05-67' });
+    const labels = carColorOptions(el).map((o) => o.label);
+    expect(labels).toEqual(expect.arrayContaining(['Lightning Yellow', 'Galaxy Silver']));
+    expect(labels).not.toContain('Sunstone Orange');
+    expect(labels[labels.length - 1]).toBe('Custom');
+    expect(form(el).schema.map((s) => s.name)).not.toContain('car_color_custom');
+  });
+
+  it('picking a paint colour stores its id; Custom stores a hex and shows the picker', async () => {
+    const { el, last } = await mount({ ...base, vehicle_model: 'b05-67' });
+    await formChange(el, { car_color: 'lightning-yellow' });
+    expect(last().car_color).toBe('lightning-yellow');
+    el.setConfig(last());
+    await el.updateComplete;
+    await formChange(el, { car_color: 'custom' });
+    expect(last().car_color).toBe('#e6c42e');
+    el.setConfig(last());
+    await el.updateComplete;
+    expect(form(el).data.car_color).toBe('custom');
+    expect(form(el).data.car_color_custom).toEqual([0xe6, 0xc4, 0x2e]);
+    await formChange(el, { car_color_custom: [1, 2, 3] });
+    expect(last().car_color).toBe('#010203');
+    await formChange(el, { car_color: undefined });
+    expect('car_color' in last()).toBe(false);
+  });
+
+  it('labels the car colour in Dutch', async () => {
+    const hass = fakeHass();
+    hass.locale = { language: 'nl' };
+    const { el } = await mount(base, hass);
+    const f = form(el) as Form & { computeLabel(s: { name: string }): string };
+    expect(f.computeLabel({ name: 'car_color' })).toBe('Autokleur');
+    expect(carColorOptions(el).slice(-1)[0].label).toBe('Aangepast');
+  });
+
+  it('stores tyre_range as [min, max]', async () => {
+    const { el, last } = await mount(base);
+    await formChange(el, { tyre_min: 2.3, tyre_max: 2.8 });
+    expect(last().tyre_range).toEqual([2.3, 2.8]);
+  });
+
+  // Toggle lists and the presets editor render their rows inside lmc-sortable.
+  async function rows(el: Editor, host: string) {
+    await el.updateComplete;
+    const owner = el.shadowRoot!.querySelector(host) as Editor;
+    await owner.updateComplete;
+    const sortable = owner.shadowRoot!.querySelector('lmc-sortable') as Editor;
+    await sortable.updateComplete;
+    return { owner: owner.shadowRoot!, sortable, root: sortable.shadowRoot! };
+  }
+  function flip(root: ShadowRoot, id: string, on: boolean) {
+    const sw = root.querySelector(`[data-id="${id}"] ha-switch`) as HTMLInputElement;
+    sw.checked = on;
+    sw.dispatchEvent(new Event('change'));
+  }
+  const move = (sortable: HTMLElement, from: number, to: number) =>
+    sortable.dispatchEvent(new CustomEvent('lmc-move', { detail: { from, to } }));
+  const formEvent = (f: Element, value: Record<string, unknown>) =>
+    f.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
+
+  it('never mutates the config passed to setConfig', async () => {
+    const cfg: LmcConfig = {
+      ...base,
+      colors: { accent: '#00ff00' },
+      blocks: ['header', 'status', 'location', 'trips'],
+      presets: [{ id: 'a', name: 'A', steps: [{ type: 'fan_level', value: 2 }] }],
+    };
+    const snapshot = structuredClone(cfg);
+    const { el, events } = await mount(cfg);
+    await formChange(el, { color_accent: [1, 2, 3], style: 'app' });
+    move((await rows(el, 'lmc-toggle-list.blocks')).sortable, 3, 2);
+    (await rows(el, 'lmc-presets-editor')).root.querySelector<HTMLElement>('.add-step')!.click();
+    expect(events).toHaveLength(3);
+    expect(cfg).toEqual(snapshot);
+    expect(new Set(events).size).toBe(3);
+  });
+
+  it('dragging trips above location reorders the blocks', async () => {
+    const { el, last } = await mount({ ...base, blocks: ['header', 'location', 'trips'] });
+    const { sortable, root } = await rows(el, 'lmc-toggle-list.blocks');
+    // Enabled blocks come first, in their stored order.
+    expect(
+      [...root.querySelectorAll('[data-id]')].slice(0, 3).map((r) => r.getAttribute('data-id')),
+    ).toEqual(['header', 'location', 'trips']);
+    move(sortable, 2, 1);
+    expect(last().blocks).toEqual(['header', 'trips', 'location']);
+  });
+
+  it('a block switch removes and adds the block; V2L starts off', async () => {
+    const { el, last } = await mount(base);
+    let { root } = await rows(el, 'lmc-toggle-list.blocks');
+    expect((root.querySelector('[data-id="v2l"] ha-switch') as HTMLInputElement).checked).toBe(
+      false,
+    );
+    flip(root, 'trips', false);
+    expect(last().blocks).toEqual([
+      'header',
+      'status',
+      'car',
+      'quick_actions',
+      'presets',
+      'charges',
+      'location',
+    ]);
+    el.setConfig(last());
+    ({ root } = await rows(el, 'lmc-toggle-list.blocks'));
+    flip(root, 'trips', true);
+    expect(last().blocks).toContain('trips');
+  });
+
+  it('quick actions: switches toggle, dragging orders, rows show the button icon', async () => {
+    const { el, last } = await mount(base);
+    const { sortable, root } = await rows(el, 'lmc-toggle-list.qa');
+    expect(root.querySelector('[data-id="find_car"] ha-icon')!.getAttribute('icon')).toBe(
+      'mdi:bullhorn',
+    );
+    flip(root, 'unlock', false);
+    expect(last().quick_actions).toEqual([
+      'lock',
+      'find_car',
+      'open_trunk',
+      'close_windows',
+      'preheat_battery',
+    ]);
+    el.setConfig(last());
+    // Unlock stays in place while off; dragging find_car to the top makes it the first button.
+    move(sortable, 2, 0);
+    expect(last().quick_actions!.slice(0, 2)).toEqual(['find_car', 'lock']);
+  });
+
+  it('adding a preset gives it a colour and a target_temp step', async () => {
+    const { el, last } = await mount(base);
+    const { owner } = await rows(el, 'lmc-presets-editor');
+    let { root } = await rows(el, 'lmc-presets-editor');
+    owner.querySelector<HTMLElement>('.add-preset')!.click();
+    expect(last().presets).toHaveLength(1);
+    expect(last().presets![0]).toMatchObject({ name: 'New preset', steps: [] });
+    expect(last().presets![0].color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(last().presets![0].id).toMatch(/^p/);
+    el.setConfig(last());
+    ({ root } = await rows(el, 'lmc-presets-editor'));
+    root.querySelector<HTMLElement>('.add-step')!.click();
+    expect(last().presets![0].steps[0]).toEqual({ type: 'target_temp', value: 21 });
+    el.setConfig(last());
+    ({ root } = await rows(el, 'lmc-presets-editor'));
+    const step = root.querySelector('.step ha-form') as Form;
+    formEvent(step, { ...step.data, target_temp: 19.5 });
+    expect(last().presets![0].steps[0]).toEqual({ type: 'target_temp', value: 19.5 });
+  });
+
+  it('preset details: colour stored as #rrggbb, cleared colour removes the key', async () => {
+    const cfg: LmcConfig = { ...base, presets: [{ id: 'a', name: 'A', steps: [] }] };
+    const snapshot = structuredClone(cfg);
+    const { el, last } = await mount(cfg);
+    const { root } = await rows(el, 'lmc-presets-editor');
+    const details = root.querySelector('ha-form.details') as Form;
+    expect(details.data.color).toBeUndefined();
+    formEvent(details, { ...details.data, color: [255, 136, 0], confirm: true });
+    expect(last().presets![0]).toMatchObject({ color: '#ff8800', confirm: true });
+    formEvent(details, { ...details.data, color: undefined });
+    expect('color' in last().presets![0]).toBe(false);
+    expect(cfg).toEqual(snapshot);
+  });
+
+  it('switching a step type gives that type a default value', async () => {
+    const cfg: LmcConfig = {
+      ...base,
+      presets: [{ id: 'a', name: 'A', steps: [{ type: 'target_temp', value: 21 }] }],
+    };
+    const { el, last } = await mount(cfg);
+    const { root } = await rows(el, 'lmc-presets-editor');
+    const step = root.querySelector('.step ha-form') as Form;
+    formEvent(step, { ...step.data, type: 'heat' });
+    expect(last().presets![0].steps[0]).toEqual({ type: 'heat', target: 'driver_seat', on: true });
+  });
+
+  type Sel = { name: string; selector: { select: { options: { value: string }[] } } };
+  const options = (f: Form, name: string) =>
+    (f.schema as unknown as Sel[])
+      .find((x) => x.name === name)!
+      .selector.select.options.map((o) => o.value);
+
+  it('steps only offer what the car supports', async () => {
+    const hass = fakeHass({
+      states: {
+        [`button.${P}_passenger_seat_heat_on`]: null,
+        [`button.${P}_preheat_battery`]: null,
+      },
+    });
+    const cfg: LmcConfig = {
+      ...base,
+      presets: [{ id: 'a', name: 'A', steps: [{ type: 'heat', target: 'driver_seat', on: true }] }],
+    };
+    const { el } = await mount(cfg, hass);
+    const { root } = await rows(el, 'lmc-presets-editor');
+    const step = root.querySelector('.step ha-form') as Form;
+    expect(options(step, 'target')).toContain('driver_seat');
+    expect(options(step, 'target')).not.toContain('passenger_seat');
+    expect(options(step, 'type')).toContain('heat');
+    expect(options(step, 'type')).not.toContain('preheat_battery');
+  });
+
+  it('allows every step type when no car resolves', async () => {
+    const hass = fakeHass({ mates: [] });
+    const cfg: LmcConfig = {
+      ...base,
+      presets: [{ id: 'a', name: 'A', steps: [{ type: 'preheat_battery' }] }],
+    };
+    const { el } = await mount(cfg, hass);
+    const { root } = await rows(el, 'lmc-presets-editor');
+    expect(options(root.querySelector('.step ha-form') as Form, 'type')).toHaveLength(6);
+  });
+
+  it('model and version: picking a model selects its first battery', async () => {
+    const { el, last } = await mount(base);
+    expect(form(el).schema.map((x) => x.name)).not.toContain('vehicle_model');
+    await formChange(el, { model_family: 'b05' });
+    expect(last().vehicle_model).toBe('b05-56');
+    el.setConfig(last());
+    await el.updateComplete;
+    expect(form(el).data.model_family).toBe('b05');
+    expect(options(form(el), 'vehicle_model')).toEqual(['b05-56', 'b05-67']);
+    await formChange(el, { vehicle_model: 'b05-67' });
+    expect(last().vehicle_model).toBe('b05-67');
+    await formChange(el, { model_family: 'custom' });
+    expect(last().vehicle_model).toBe('custom');
+  });
+
+  it('accent colour sits behind a switch that starts from the style accent', async () => {
+    const { el, last } = await mount({ ...base, style: 'mate' });
+    expect(form(el).schema.map((x) => x.name)).not.toContain('color_accent');
+    await formChange(el, { accent_custom: true });
+    expect(last().colors).toEqual({ accent: '#22c55e' });
+    el.setConfig(last());
+    await el.updateComplete;
+    await formChange(el, { accent_custom: false });
+    expect(last()).not.toHaveProperty('colors');
+  });
+
+  it('number fields show the defaults without writing them', async () => {
+    const { el, events } = await mount(base);
+    expect(form(el).data).toMatchObject({ trips_count: 5, charges_count: 3, history_days: 7 });
+    await formChange(el, { name: 'Car' });
+    expect(events[0]).toEqual({ ...base, name: 'Car' });
+  });
+
+  it('labels form fields in Dutch', async () => {
+    const hass = fakeHass();
+    hass.locale = { language: 'nl' };
+    const { el } = await mount(base, hass);
+    const f = form(el) as Form & { computeLabel(s: { name: string }): string };
+    expect(f.computeLabel({ name: 'history_days' })).toBe('Geschiedenis (dagen)');
+  });
+});
+
+describe('lmc-sortable', () => {
+  it('arrow keys on a handle move its row, not past the ends', async () => {
+    const el = document.createElement('lmc-sortable') as HTMLElement & {
+      items: string[];
+      updateComplete: Promise<boolean>;
+    };
+    el.items = ['a', 'b', 'c'];
+    document.body.appendChild(el);
+    await el.updateComplete;
+    const moves: unknown[] = [];
+    el.addEventListener('lmc-move', (e) => moves.push((e as CustomEvent).detail));
+    const handles = el.shadowRoot!.querySelectorAll('.handle');
+    const key = (i: number, k: string) =>
+      handles[i].dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+    key(1, 'ArrowUp');
+    key(0, 'ArrowUp');
+    key(2, 'ArrowDown');
+    key(1, 'ArrowDown');
+    expect(moves).toEqual([
+      { from: 1, to: 0 },
+      { from: 1, to: 2 },
+    ]);
+  });
+});

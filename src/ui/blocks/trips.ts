@@ -1,0 +1,49 @@
+import { html, nothing, type TemplateResult } from 'lit';
+import type { HomeAssistant, LmcConfig } from '../../types';
+import type { VehicleEntities } from '../../core/resolve';
+import type { LogicalKey } from '../../core/keys';
+import type { Series } from '../../core/history';
+import { detectTrips, type Trip } from '../../core/trips';
+import { t } from '../../core/i18n';
+import { DASH, dateTimeText, numText } from './format';
+import { HistoryBlock, durationText, place, type Capacity } from './history-block';
+
+export class LmcTrips extends HistoryBlock<Trip> {
+  protected readonly keys: LogicalKey[] = ['gear', 'speed', 'odometer', 'battery', 'location'];
+  protected readonly kind = 'trips' as const;
+
+  protected count(config: LmcConfig | undefined) {
+    return config?.trips_count ?? 5;
+  }
+
+  protected detect(series: Series, ents: VehicleEntities, capacity: Capacity) {
+    return detectTrips(series, ents, { capacity });
+  }
+
+  protected renderRow(
+    hass: HomeAssistant,
+    ents: VehicleEntities,
+    r: Trip,
+    estimate: TemplateResult,
+  ) {
+    const c = r.consumption;
+    return html`<div class="main">
+        <span class="where">${place(hass, ents, r.from)} → ${place(hass, ents, r.to)}</span>
+        <span class="fig">${numText(hass, r.distanceKm, 1)} km</span>
+      </div>
+      <div class="sub">
+        <span class="when"
+          >${dateTimeText(hass, r.start)}${
+            r.ongoing ? html`<span class="ongoing">${t(hass, 'status.driving')}</span>` : nothing
+          }</span
+        >
+        <span class="details">
+          <span>${durationText(hass, r.durationMin)}</span>
+          <span>${c ? `${numText(hass, c.value, 1)} ${c.unit}` : DASH}</span>
+          ${estimate}
+        </span>
+      </div>`;
+  }
+}
+
+if (!customElements.get('lmc-trips')) customElements.define('lmc-trips', LmcTrips);
