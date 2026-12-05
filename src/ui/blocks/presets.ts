@@ -3,6 +3,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig, Preset, PresetStep, StepState } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
 import { runSteps } from '../../core/commands';
+import { ensureScript, needsScript, scriptRunner } from '../../core/ha-script';
 import { t } from '../../core/i18n';
 import { presetsOf } from '../../core/presets';
 import { blockStyles, confirm, numText } from './format';
@@ -13,6 +14,7 @@ const ICON: Record<StepState, string> = {
   done: '✓',
   failed: '✗',
   skipped: '–',
+  handed: '⏱',
 };
 
 function stepName(hass: HomeAssistant, step: PresetStep): string {
@@ -31,6 +33,13 @@ function stepName(hass: HomeAssistant, step: PresetStep): string {
       return t(hass, `step.heat.${step.target}`, { state: onOff(step.on) });
     case 'preheat_battery':
       return t(hass, 'step.preheat_battery');
+    case 'windows':
+    case 'sunshade':
+      return t(hass, `step.${step.type}_${step.open ? 'open' : 'close'}`);
+    case 'wait':
+      return t(hass, 'step.wait', {
+        value: numText(hass, step.value, Number.isInteger(step.value) ? 0 : 1),
+      });
   }
 }
 
@@ -61,6 +70,11 @@ export class LmcPresets extends LitElement {
     clearTimeout(this._closeTimer);
   }
 
+  // When an admin opens the dashboard, set up the helper script so other users can run waits too.
+  updated() {
+    if (this.hass && needsScript(presetsOf(this.hass, this.config))) void ensureScript(this.hass);
+  }
+
   private async _tap(preset: Preset) {
     const hass = this.hass!;
     // Busy before asking, so a double tap cannot open two dialogs or start two runs.
@@ -74,12 +88,28 @@ export class LmcPresets extends LitElement {
         return;
       clearTimeout(this._closeTimer);
       let last: StepState[] = [];
-      const ok = await runSteps(hass, preset.steps, this.ents!, (states, error) => {
-        last = states;
-        this._run = { preset, states, error };
-      });
+      const run = scriptRunner(hass);
+      const ok = await runSteps(
+        hass,
+        preset.steps,
+        this.ents!,
+        (states, error) => {
+          last = states;
+          this._run = { preset, states, error };
+        },
+        {
+          getHass: () => this.hass!,
+          handOff: run
+            ? {
+                run,
+                name: preset.name,
+                failed: (step) => t(hass, 'script.not_confirmed', { step: stepName(hass, step) }),
+              }
+            : undefined,
+        },
+      );
       // runSteps reports success even when every step was skipped: nothing was done.
-      if (last.every((s) => s === 'skipped')) {
+      if (ok && last.every((s) => s === 'skipped')) {
         this._run = { preset, states: last, unavailable: true };
       } else if (ok) {
         this._closeTimer = setTimeout(() => (this._run = undefined), 5000);

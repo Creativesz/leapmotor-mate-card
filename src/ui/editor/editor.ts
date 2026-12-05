@@ -1,4 +1,4 @@
-import { LitElement, css, html } from 'lit';
+import { LitElement, css, html, nothing } from 'lit';
 import type { BlockName, HomeAssistant, LmcConfig, Preset, QuickActionId } from '../../types';
 import { FAMILIES, familyOf } from '../../core/capacity';
 import { CAR_COLORS, carColorHex, colorsFor } from '../../core/colors';
@@ -11,6 +11,7 @@ import './toggle-list';
 import './blocks-editor';
 import './presets-editor';
 import { presetsOf } from '../../core/presets';
+import { SCRIPT_CONFIG, SCRIPT_ENTITY, ensureScript, needsScript } from '../../core/ha-script';
 
 /** Shown in the number fields when unset, matching the blocks' own defaults. */
 const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
@@ -204,10 +205,36 @@ export class LeapmotorMateCardEditor extends LitElement {
   static properties = {
     hass: { attribute: false },
     _config: { state: true },
+    _scriptError: { state: true },
   };
 
   hass?: HomeAssistant;
   private _config?: LmcConfig;
+  /** Why setting up the helper script failed, if it did. */
+  private _scriptError?: string;
+
+  updated() {
+    const hass = this.hass;
+    if (!hass || !this._config || this._scriptError !== undefined) return;
+    if (needsScript(presetsOf(hass, this._config)))
+      void ensureScript(hass).then((e) => (this._scriptError = e));
+  }
+
+  /** Only when the card could not set up the helper script itself: what to do by hand. */
+  private _scriptNotice(hass: HomeAssistant) {
+    if (!this._scriptError || hass.states[SCRIPT_ENTITY]) return nothing;
+    return html`<div class="script">
+      <p>${t(hass, 'editor.script_failed', { error: this._scriptError })}</p>
+      <ol>
+        ${[1, 2, 3, 4].map((n) => html`<li>${t(hass, 'editor.script_step' + n)}</li>`)}
+      </ol>
+      <ha-button
+        @click=${() => void navigator.clipboard.writeText(JSON.stringify(SCRIPT_CONFIG, null, 2))}
+      >
+        <ha-icon slot="start" icon="mdi:content-copy"></ha-icon>${t(hass, 'editor.script_copy')}
+      </ha-button>
+    </div>`;
+  }
 
   setConfig(config: LmcConfig): void {
     this._config = config;
@@ -332,6 +359,7 @@ export class LeapmotorMateCardEditor extends LitElement {
       ${panel(
         'presets',
         html`<p class="help">${t(hass, 'editor.presets_help')}</p>
+          ${this._scriptNotice(hass)}
           <lmc-presets-editor
             .hass=${hass}
             .presets=${presetsOf(hass, config)}
@@ -357,6 +385,22 @@ export class LeapmotorMateCardEditor extends LitElement {
       margin: 0;
       color: var(--secondary-text-color);
       font-size: 0.875em;
+    }
+    .script {
+      display: grid;
+      gap: 8px;
+      justify-items: start;
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--warning-color, #f59e0b);
+    }
+    .script p,
+    .script ol {
+      margin: 0;
+    }
+    .script ol {
+      padding-left: 20px;
     }
   `;
 }

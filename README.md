@@ -49,11 +49,17 @@ the visual editor:
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Quick actions**: choose the buttons under the car and their order.
-- **Climate presets**: buttons that send several climate settings in one tap. The card starts with
-  three: **Winter morning** (22 °C, quick heat, heated driver seat and steering wheel), **Cool
-  down** (19 °C, quick cool) and **Defrost** (defrost and heated mirrors). Drag them into another
-  order, change their name, icon, colour and steps, remove them, or add your own. Steps your car
-  does not have are skipped.
+- **Climate presets**: buttons that send several settings in one tap. The card starts with five:
+  **Winter morning** (22 °C, quick heat, heated driver seat and steering wheel), **Cool down**
+  (19 °C, quick cool), **Hot car** (windows open, 16 °C, fan at full, quick cool, and after two
+  minutes the windows close again), **Defrost** (defrost and heated mirrors) and **All off**
+  (climate and all heating off). Drag them into another order, change their name, icon, colour and
+  steps, remove them, or add your own. Steps your car does not have are skipped.
+- After a windows or sunshade step the card waits up to 90 seconds for the car to report that the
+  windows or sunshade actually moved. If it does not, the preset stops there and says so.
+- At a wait step Home Assistant takes over the rest of the preset, so the windows also close when
+  you close the app or the dashboard. See [Presets with a wait](#presets-with-a-wait); normally
+  there is nothing to set up.
 
 ![Charging, with a door and the trunk open](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png)
 
@@ -84,7 +90,7 @@ All options:
 | `charges_count` | `3`                                                                            | How many charge sessions to show.                                                                                                                                                |
 | `history_days`  | `7`                                                                            | How many days of history trips and charges are read from.                                                                                                                        |
 | `tyre_range`    | `[2.2, 2.9]`                                                                   | Tyre pressures (bar) outside this range are marked.                                                                                                                              |
-| `presets`       | three defaults                                                                 | Climate presets, see below.                                                                                                                                                      |
+| `presets`       | five defaults                                                                  | Climate presets, see below.                                                                                                                                                      |
 
 A climate preset:
 
@@ -110,10 +116,90 @@ presets:
 
 Step types: `target_temp` (`value` 16–30), `fan_level` (`value` 1–7), `recirculation` (`on`),
 `ac_mode` (`mode`: `auto`, `off`, `quick_heat`, `quick_cool`, `quick_ventilation`, `defrost`),
-`heat` (`target`: `driver_seat`, `passenger_seat`, `steering`, `mirror`; `on`) and
-`preheat_battery`. The editor only offers the steps your car supports.
+`heat` (`target`: `driver_seat`, `passenger_seat`, `steering`, `mirror`; `on`),
+`preheat_battery`, `windows` (`open`), `sunshade` (`open`) and `wait` (`value` in minutes,
+at most 10). The editor only offers the steps your car supports. Windows open to Mate's vent
+position (20 %); Mate does not offer Home Assistant a way to choose another percentage.
 
-Without a `presets` key the card shows the three defaults. `presets: []` shows none.
+Without a `presets` key the card shows the five defaults. `presets: []` shows none.
+
+## Presets with a wait
+
+From a wait step onward, a preset runs in Home Assistant itself, not in your browser. Home
+Assistant waits and sends the remaining steps, so **Hot car** closes the windows after two minutes
+even when you have closed the app. If the car does not confirm a windows or sunshade step, Home
+Assistant sends it once more; if the car still does not confirm it, it stops and leaves a
+notification in Home Assistant.
+
+Normally there is nothing to set up:
+
+- For an administrator, Home Assistant runs the steps straight away.
+- For other users, Home Assistant needs a small helper script, `script.leapmotor_mate_card_steps`.
+  The card adds it to your scripts by itself the first time an administrator opens a dashboard
+  with the card. Until then, a preset with a wait sends nothing for other users and says why, so
+  windows never open without something to close them.
+
+If Home Assistant restarts during the wait, the remaining steps do not run.
+
+### If the card could not add the script
+
+This only happens when your scripts are not stored in `scripts.yaml` (for example when you
+removed `script: !include scripts.yaml` from `configuration.yaml`). The card editor then shows the
+error under **Climate presets**. Add the script once by hand:
+
+1. In Home Assistant, go to **Settings → Automations & scenes → Scripts** and choose **Create
+   script → Create new script**.
+2. Open the **⋮** menu at the top right and choose **Edit in YAML**.
+3. Replace all text with the script below (or press **Copy script** in the card editor), and save.
+4. Check that the script's entity ID is `script.leapmotor_mate_card_steps`.
+
+<details>
+<summary>The helper script</summary>
+
+```yaml
+alias: Leapmotor Mate card steps
+description: Made by the Leapmotor Mate card. Runs the steps of a climate preset after a wait, so they also finish when the dashboard is closed. If the car does not confirm a windows or sunshade step after two tries, it stops and leaves a notification.
+mode: parallel
+icon: mdi:car-clock
+fields:
+  name:
+    description: The preset name, used in a notification.
+  steps:
+    description: The steps, sent by the card.
+sequence:
+  - repeat:
+      for_each: '{{ steps }}'
+      sequence:
+        - if: '{{ repeat.item.wait is defined }}'
+          then:
+            - delay: '{{ (([repeat.item.wait | float(0), 10] | min) * 60) | int }}'
+          else:
+            - action: '{{ repeat.item.action }}'
+              target: '{{ repeat.item.target }}'
+              data: '{{ repeat.item.data | default({}) }}'
+            - if: '{{ repeat.item.check is defined }}'
+              then:
+                - wait_template: '{{ is_state(repeat.item.check.entity_id, repeat.item.check.state) }}'
+                  timeout: 90
+                - if: '{{ not wait.completed }}'
+                  then:
+                    - action: '{{ repeat.item.action }}'
+                      target: '{{ repeat.item.target }}'
+                      data: '{{ repeat.item.data | default({}) }}'
+                    - wait_template: '{{ is_state(repeat.item.check.entity_id, repeat.item.check.state) }}'
+                      timeout: 90
+                    - if: '{{ not wait.completed }}'
+                      then:
+                        - action: persistent_notification.create
+                          data:
+                            title: '{{ name }}'
+                            message: '{{ repeat.item.check.failed }}'
+                            notification_id: leapmotor_mate_card_steps
+                        - stop: The car did not confirm the step
+                          error: true
+```
+
+</details>
 
 ## On a phone
 

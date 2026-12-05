@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, Preset, PresetStep } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
-import { stepToCall } from '../../core/commands';
+import { MAX_WAIT_MINUTES, stepToCall } from '../../core/commands';
 import { t } from '../../core/i18n';
 import type { MoveDetail } from './sortable';
 import './sortable';
@@ -29,6 +29,9 @@ const DEFAULT_STEP: Record<StepType, PresetStep> = {
   ac_mode: { type: 'ac_mode', mode: 'auto' },
   heat: { type: 'heat', target: 'driver_seat', on: true },
   preheat_battery: { type: 'preheat_battery' },
+  windows: { type: 'windows', open: true },
+  sunshade: { type: 'sunshade', open: true },
+  wait: { type: 'wait', value: 2 },
 };
 const STEP_TYPES = Object.keys(DEFAULT_STEP) as StepType[];
 /** New presets take the next colour, so each starts with its own dot. */
@@ -66,7 +69,8 @@ export class LmcPresetsEditor extends LitElement {
   /** The preset whose panel is open (a new preset opens). */
   private _open?: string;
 
-  private _ok = (step: PresetStep) => !this.ents || stepToCall(step, this.ents) !== null;
+  private _ok = (step: PresetStep) =>
+    !this.ents || step.type === 'wait' || stepToCall(step, this.ents) !== null;
 
   private _fire(presets: Preset[]) {
     this.dispatchEvent(new CustomEvent('lmc-change', { detail: presets }));
@@ -91,6 +95,7 @@ export class LmcPresetsEditor extends LitElement {
       confirm: 'editor.preset_confirm',
       type: 'editor.step_type',
       on: 'editor.step_on',
+      open: 'editor.step_open',
       mode: 'editor.step.ac_mode',
       target: 'editor.step.heat',
     };
@@ -175,6 +180,20 @@ export class LmcPresetsEditor extends LitElement {
           },
         });
         break;
+      case 'wait':
+        fields.push({
+          name: 'wait',
+          selector: {
+            number: {
+              min: 0.5,
+              max: MAX_WAIT_MINUTES,
+              step: 0.5,
+              mode: 'slider',
+              unit_of_measurement: 'min',
+            },
+          },
+        });
+        break;
       case 'heat':
         fields.push({
           name: 'target',
@@ -191,6 +210,8 @@ export class LmcPresetsEditor extends LitElement {
     }
     if (step.type === 'heat' || step.type === 'recirculation')
       fields.push({ name: 'on', selector: { boolean: {} } });
+    if (step.type === 'windows' || step.type === 'sunshade')
+      fields.push({ name: 'open', selector: { boolean: {} } });
     return fields;
   }
 

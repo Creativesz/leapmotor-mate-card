@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.4.0
+
+- Two new climate presets: **All off** turns the climate and all heating off in one tap, and
+  **Hot car** opens the windows, sets 16 °C with the fan at full and quick cool, and closes the
+  windows again after two minutes. Like the others, you can change or remove them.
+- Presets can now also open and close the windows and the sunshade, and wait a number of minutes
+  (at most 10) between steps.
+- After a windows or sunshade step the card checks that the car really reports the windows or
+  sunshade open or closed. If the car does not confirm it within 90 seconds, the preset stops
+  there and tells you, so it never carries on as if it worked.
+- From a wait onward, a preset runs in Home Assistant itself, so **Hot car** closes the windows
+  even when you have closed the app or the dashboard. If the car does not confirm a windows or
+  sunshade step, Home Assistant sends it once more, and otherwise stops and leaves a notification.
+  Nothing to install: for other users than administrators the card adds a small helper script to
+  your scripts by itself, the first time an administrator opens the dashboard. Only if that is not
+  possible does the card editor show how to add it by hand (also in the README).
+- Windows open to Mate's vent position (20 %). Another percentage is not possible, because Mate
+  does not offer Home Assistant a way to choose one.
+
 ## v0.3.0
 
 - The card now speaks the same ten languages as Leapmotor Mate: Czech, Dutch, English, French,

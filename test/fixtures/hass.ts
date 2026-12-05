@@ -194,6 +194,7 @@ export function fakeHass(opts: FakeHassOptions = {}): HomeAssistant {
     language: 'en',
     themes: { darkMode: false },
     callService: vi.fn().mockResolvedValue(undefined),
+    callApi: vi.fn().mockResolvedValue({}),
     callWS: vi.fn().mockResolvedValue(undefined),
   } as HomeAssistant;
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetInstall } from '../../src/core/ha-script';
 import '../../src/leapmotor-mate-card';
 import type { ConfirmDetail } from '../../src/ui/confirm-dialog';
 import type { HomeAssistant, LmcConfig, Preset } from '../../src/types';
@@ -174,7 +175,9 @@ describe('lmc-presets', () => {
     expect([...root(el).querySelectorAll('button')].map((b) => b.textContent!.trim())).toEqual([
       'Winter morning',
       'Cool down',
+      'Hot car',
       'Defrost',
+      'All off',
     ]);
     const none = await mount('lmc-presets', fakeHass(), { presets: [] });
     expect(root(none).querySelector('button')).toBeNull();
@@ -236,5 +239,62 @@ describe('lmc-presets', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(root(el).querySelector('.progress')).not.toBeNull();
     expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  const later: Preset = {
+    id: 'later',
+    name: 'Later',
+    steps: [
+      { type: 'target_temp', value: 21 },
+      { type: 'wait', value: 2 },
+      { type: 'fan_level', value: 3 },
+    ],
+  };
+
+  it('a wait hands the rest to the helper script', async () => {
+    vi.useFakeTimers();
+    const hass = fakeHass({ states: { 'script.leapmotor_mate_card_steps': 'off' } });
+    const el = await mount('lmc-presets', hass, { presets: [later] });
+    tap(el);
+    await vi.advanceTimersByTimeAsync(2_000);
+    const call = vi.mocked(hass.callService).mock.calls[1];
+    expect(call[0]).toBe('script');
+    expect(call[3]).toEqual({ entity_id: 'script.leapmotor_mate_card_steps' });
+    expect(root(el).querySelectorAll('.step.handed')).toHaveLength(2);
+    expect(root(el).querySelector('.step.handed [aria-label]')!.getAttribute('aria-label')).toBe(
+      'Running in Home Assistant',
+    );
+  });
+
+  it('without the helper script a preset with a wait sends nothing and says why', async () => {
+    vi.useFakeTimers();
+    const hass = fakeHass();
+    const el = await mount('lmc-presets', hass, { presets: [later] });
+    tap(el);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(hass.callService).not.toHaveBeenCalled();
+    expect(text(el)).toContain('as soon as an administrator opens this dashboard');
+    expect(text(el)).not.toContain('Not available on this car');
+  });
+
+  it('an admin without the script: Home Assistant runs the rest directly, and the card sets the script up', async () => {
+    vi.useFakeTimers();
+    resetInstall();
+    const hass = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
+    // execute_script only answers when the whole sequence is done.
+    hass.callWS = vi.fn(() => new Promise(() => {})) as HomeAssistant['callWS'];
+    const el = await mount('lmc-presets', hass, { presets: [later] });
+    expect(hass.callApi).toHaveBeenCalledWith(
+      'POST',
+      'config/script/config/leapmotor_mate_card_steps',
+      expect.anything(),
+    );
+    tap(el);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(hass.callWS).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'execute_script', variables: expect.anything() }),
+    );
+    expect(root(el).querySelectorAll('.step.handed')).toHaveLength(2);
+    resetInstall();
   });
 });

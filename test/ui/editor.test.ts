@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetInstall } from '../../src/core/ha-script';
 import '../../src/leapmotor-mate-card';
 import type { HomeAssistant, LmcConfig } from '../../src/types';
 import { fakeHass } from '../fixtures/hass';
@@ -39,7 +40,10 @@ async function formChange(el: Editor, patch: Record<string, unknown>) {
   await el.updateComplete;
 }
 
+const flushAll = () => new Promise((r) => setTimeout(r, 0));
+
 afterEach(() => {
+  resetInstall();
   document.body.innerHTML = '';
 });
 
@@ -356,16 +360,63 @@ describe('leapmotor-mate-card-editor', () => {
     expect([...root.querySelectorAll('.name')].map((n) => n.textContent)).toEqual([
       'Winter morning',
       'Cool down',
+      'Hot car',
       'Defrost',
+      'All off',
     ]);
     root.querySelector<HTMLElement>('.remove')!.click();
-    expect(last().presets!.map((p) => p.id)).toEqual(['cool_down', 'defrost']);
-    for (let i = 0; i < 2; i++) {
+    expect(last().presets!.map((p) => p.id)).toEqual([
+      'cool_down',
+      'hot_car',
+      'defrost',
+      'all_off',
+    ]);
+    for (let i = 0; i < 4; i++) {
       el.setConfig(last());
       ({ root } = await rows(el, 'lmc-presets-editor'));
       root.querySelector<HTMLElement>('.remove')!.click();
     }
     expect(last().presets).toEqual([]);
+  });
+
+  it('helper script: set up by itself for an admin; steps by hand only when that fails', async () => {
+    const ok = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
+    const { el } = await mount(base, ok);
+    await flushAll();
+    expect(ok.callApi).toHaveBeenCalledWith(
+      'POST',
+      'config/script/config/leapmotor_mate_card_steps',
+      expect.objectContaining({ alias: 'Leapmotor Mate card steps', mode: 'parallel' }),
+    );
+    expect(el.shadowRoot!.querySelector('.script')).toBeNull();
+
+    resetInstall();
+    document.body.innerHTML = '';
+    const bad = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
+    bad.callApi = vi.fn().mockRejectedValue({ message: 'scripts.yaml missing' });
+    const { el: el2 } = await mount(base, bad);
+    await flushAll();
+    await el2.updateComplete;
+    const notice = el2.shadowRoot!.querySelector('.script')!;
+    expect(notice.textContent).toContain('scripts.yaml missing');
+    expect(notice.querySelectorAll('li')).toHaveLength(4);
+    expect(notice.querySelector('ha-button')).not.toBeNull();
+  });
+
+  it('helper script: nothing is installed without a wait, for a non-admin, or when it exists', async () => {
+    const admin = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
+    await mount({ ...base, presets: [] }, admin);
+    const user = { ...fakeHass(), user: { is_admin: false } } as HomeAssistant;
+    await mount(base, user);
+    const there = {
+      ...fakeHass({ states: { 'script.leapmotor_mate_card_steps': 'off' } }),
+      user: { is_admin: true },
+    } as HomeAssistant;
+    await mount(base, there);
+    await flushAll();
+    expect(admin.callApi).not.toHaveBeenCalled();
+    expect(user.callApi).not.toHaveBeenCalled();
+    expect(there.callApi).not.toHaveBeenCalled();
   });
 
   it('adding a preset gives it a colour and a target_temp step', async () => {
@@ -448,7 +499,7 @@ describe('leapmotor-mate-card-editor', () => {
     };
     const { el } = await mount(cfg, hass);
     const { root } = await rows(el, 'lmc-presets-editor');
-    expect(options(root.querySelector('.step ha-form') as Form, 'type')).toHaveLength(6);
+    expect(options(root.querySelector('.step ha-form') as Form, 'type')).toHaveLength(9);
   });
 
   it('model and version: picking a model selects its first battery', async () => {

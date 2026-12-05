@@ -29,7 +29,11 @@ export type PresetStep =
       mode: 'auto' | 'off' | 'quick_heat' | 'quick_cool' | 'quick_ventilation' | 'defrost';
     }
   | { type: 'heat'; target: 'driver_seat' | 'passenger_seat' | 'steering' | 'mirror'; on: boolean }
-  | { type: 'preheat_battery' };
+  | { type: 'preheat_battery' }
+  | { type: 'windows'; open: boolean }
+  | { type: 'sunshade'; open: boolean }
+  /** Pause, in minutes (at most 10), before the next step; e.g. air the car, then close up. */
+  | { type: 'wait'; value: number };
 export interface Preset {
   id: string;
   name: string;
@@ -50,7 +54,7 @@ export type QuickActionId =
   | 'unlock_charge_cable'
   | 'open_sunshade'
   | 'close_sunshade';
-export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped' | 'handed';
 export interface LmcConfig {
   type: 'custom:leapmotor-mate-card';
   device?: string;
@@ -111,6 +115,8 @@ export interface HomeAssistant {
     target?: Record<string, unknown>,
   ): Promise<unknown>;
   callWS<T>(msg: Record<string, unknown>): Promise<T>;
+  callApi<T>(method: string, path: string, data?: Record<string, unknown>): Promise<T>;
+  user?: { is_admin: boolean };
 }
 
 declare global {

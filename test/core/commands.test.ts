@@ -3,6 +3,7 @@ import {
   NEEDS_CONFIRM,
   quickActionCall,
   runSteps,
+  scriptSteps,
   stepToCall,
   waitForState,
 } from '../../src/core/commands';
@@ -22,6 +23,11 @@ function entsOf(hass: HomeAssistant): VehicleEntities {
   const r = resolveVehicle(hass, { type: 'custom:leapmotor-mate-card' });
   if (!r.ok) throw new Error(r.reason);
   return r.entities;
+}
+
+function setWindows(hass: HomeAssistant, open: boolean) {
+  const id = `binary_sensor.${P}_any_window`;
+  hass.states[id] = { ...hass.states[id], state: open ? 'on' : 'off' };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -50,6 +56,127 @@ describe('runSteps', () => {
       ['button', 'press', undefined, { entity_id: `button.${P}_steering_heat_on` }],
     ]);
     expect(updates[updates.length - 1]).toEqual(['done', 'done', 'done', 'done']);
+  });
+
+  it('windows that do not move fail the step and stop the rest', async () => {
+    const hass = fakeHass();
+    const call = vi.mocked(hass.callService);
+    const updates: StepState[][] = [];
+    let error: { index: number; message: string } | undefined;
+    const steps: PresetStep[] = [
+      { type: 'windows', open: true },
+      { type: 'target_temp', value: 16 },
+    ];
+    const done = runSteps(hass, steps, entsOf(hass), (st, e) => (updates.push(st), (error = e)), {
+      delayMs: 0,
+      checkMs: 5000,
+    });
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await done).toBe(false);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(updates[updates.length - 1]).toEqual(['failed', 'skipped']);
+    expect(error).toEqual({ index: 0, message: expect.stringContaining('5 seconds') });
+  });
+
+  it('sunshade already in place passes the check at once', async () => {
+    const hass = fakeHass();
+    const done = runSteps(hass, [{ type: 'sunshade', open: false }], entsOf(hass), () => {});
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await done).toBe(true);
+  });
+
+  it('hands everything from the wait onward to the helper script', async () => {
+    const hass = fakeHass();
+    const call = vi.mocked(hass.callService);
+    call.mockImplementation(async () => {
+      setTimeout(() => setWindows(hass, true), 300);
+    });
+    const updates: StepState[][] = [];
+    const run = vi.fn().mockResolvedValue(undefined);
+    const steps: PresetStep[] = [
+      { type: 'windows', open: true },
+      { type: 'wait', value: 2 },
+      { type: 'windows', open: false },
+    ];
+    const done = runSteps(hass, steps, entsOf(hass), (s) => updates.push(s), {
+      delayMs: 0,
+      handOff: { run, name: 'Hot car', failed: () => 'not closed' },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await done).toBe(true);
+    expect(call.mock.calls).toEqual([
+      ['button', 'press', undefined, { entity_id: `button.${P}_open_windows` }],
+    ]);
+    expect(run.mock.calls).toEqual([
+      [
+        {
+          name: 'Hot car',
+          steps: [
+            { wait: 2 },
+            {
+              action: 'button.press',
+              target: { entity_id: `button.${P}_close_windows` },
+              data: {},
+              check: {
+                entity_id: `binary_sensor.${P}_any_window`,
+                state: 'off',
+                failed: 'not closed',
+              },
+            },
+          ],
+        },
+      ],
+    ]);
+    expect(updates[updates.length - 1]).toEqual(['done', 'handed', 'handed']);
+  });
+
+  it('without the helper script a preset with a wait sends nothing', async () => {
+    const hass = fakeHass();
+    let error: { index: number; message: string } | undefined;
+    const steps: PresetStep[] = [
+      { type: 'windows', open: true },
+      { type: 'wait', value: 2 },
+      { type: 'windows', open: false },
+    ];
+    const ok = await runSteps(hass, steps, entsOf(hass), (_s, e) => (error = e));
+    expect(ok).toBe(false);
+    expect(hass.callService).not.toHaveBeenCalled();
+    expect(error?.index).toBe(1);
+  });
+
+  it('a wait with nothing to run after it is skipped and needs no script', async () => {
+    const hass = fakeHass();
+    const updates: StepState[][] = [];
+    const ents = { ...entsOf(hass), close_windows: undefined };
+    const steps: PresetStep[] = [
+      { type: 'preheat_battery' },
+      { type: 'wait', value: 2 },
+      { type: 'windows', open: false },
+    ];
+    const ok = await runSteps(hass, steps, ents, (s) => updates.push(s));
+    expect(ok).toBe(true);
+    expect(updates[updates.length - 1]).toEqual(['done', 'skipped', 'skipped']);
+  });
+
+  it('scriptSteps caps a wait at 10 minutes and drops steps the car lacks', () => {
+    const ents = { ...entsOf(fakeHass()), close_sunshade: undefined };
+    const out = scriptSteps(
+      [
+        { type: 'wait', value: 60 },
+        { type: 'sunshade', open: false },
+        { type: 'target_temp', value: 20 },
+      ],
+      ents,
+      { run: vi.fn(), name: 'x', failed: () => '' },
+    );
+    expect(out).toEqual([
+      { wait: 10 },
+      {
+        action: 'number.set_value',
+        target: { entity_id: `number.${P}_ac_target_temperature` },
+        data: { value: 20 },
+      },
+    ]);
   });
 
   it('stops at a rejected call: failed, rest skipped, returns false', async () => {

@@ -26,6 +26,22 @@ const DEFAULTS: (Omit<Preset, 'name'> & { key: string })[] = [
     ],
   },
   {
+    // Let the hot air out first, then close up and keep cooling.
+    id: 'hot_car',
+    key: 'preset.hot_car',
+    icon: 'mdi:weather-sunny-alert',
+    color: '#f43f5e',
+    confirm: true,
+    steps: [
+      { type: 'windows', open: true },
+      { type: 'target_temp', value: 16 },
+      { type: 'fan_level', value: 7 },
+      { type: 'ac_mode', mode: 'quick_cool' },
+      { type: 'wait', value: 2 },
+      { type: 'windows', open: false },
+    ],
+  },
+  {
     id: 'defrost',
     key: 'preset.defrost',
     icon: 'mdi:car-defrost-front',
@@ -33,6 +49,19 @@ const DEFAULTS: (Omit<Preset, 'name'> & { key: string })[] = [
     steps: [
       { type: 'ac_mode', mode: 'defrost' },
       { type: 'heat', target: 'mirror', on: true },
+    ],
+  },
+  {
+    id: 'all_off',
+    key: 'preset.all_off',
+    icon: 'mdi:power',
+    color: '#94a3b8',
+    steps: [
+      { type: 'ac_mode', mode: 'off' },
+      { type: 'heat', target: 'driver_seat', on: false },
+      { type: 'heat', target: 'passenger_seat', on: false },
+      { type: 'heat', target: 'steering', on: false },
+      { type: 'heat', target: 'mirror', on: false },
     ],
   },
 ];
