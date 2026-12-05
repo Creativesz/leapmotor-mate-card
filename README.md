@@ -2,8 +2,16 @@
 
 A dashboard card for Leapmotor cars that are connected to Home Assistant through the
 [Leapmotor Mate](https://github.com/ProtossBlaster/leapmotor-mate) add-on. It shows battery and range,
-the car with its doors, windows and tyres, quick actions, your own climate presets, charging,
-recent trips and the car's location, in one card.
+the car with its doors, windows and tyres, quick actions, climate presets, charging, recent trips
+and the car's location, in one card.
+
+> [!IMPORTANT]
+> This card needs the Leapmotor Mate add-on: it reads the entities Mate creates and sends its
+> commands through them. Without Mate the card has nothing to show.
+>
+> This is an independent project. It is not made by, affiliated with or endorsed by Leapmotor or
+> the Leapmotor Mate project. It is an add-on to Mate, not a replacement: Mate does the work of
+> talking to the car, and this card gives it a dashboard.
 
 ![The card on a wide dashboard](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/wide.png)
 
@@ -23,7 +31,8 @@ Or by hand: download `leapmotor-mate-card.js` from the
 ## Requirements
 
 - Home Assistant 2026.8 or newer.
-- The Leapmotor Mate add-on with its MQTT entities. The card finds the car's entities by itself.
+- The [Leapmotor Mate](https://github.com/ProtossBlaster/leapmotor-mate) add-on, installed and
+  connected to your car. The card finds the car's entities by itself.
 - For the picture of your own car, the Mate add-on must be running and you must be an
   administrator. Other users see a drawing of the car in the paint colour you choose.
 
@@ -38,8 +47,11 @@ the visual editor:
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Quick actions**: choose the buttons under the car and their order.
-- **Climate presets**: buttons that send several climate settings in one tap, such as a
-  "Winter morning" that heats the cabin, the seats and the steering wheel.
+- **Climate presets**: buttons that send several climate settings in one tap. The card starts with
+  three: **Winter morning** (22 °C, quick heat, heated driver seat and steering wheel), **Cool
+  down** (19 °C, quick cool) and **Defrost** (defrost and heated mirrors). Drag them into another
+  order, change their name, icon, colour and steps, remove them, or add your own. Steps your car
+  does not have are skipped.
 
 ![Charging, with a door and the trunk open](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png)
 
@@ -69,7 +81,7 @@ All options:
 | `charges_count` | `3`                                                                            | How many charge sessions to show.                                                                                                                                                |
 | `history_days`  | `7`                                                                            | How many days of history trips and charges are read from.                                                                                                                        |
 | `tyre_range`    | `[2.2, 2.9]`                                                                   | Tyre pressures (bar) outside this range are marked.                                                                                                                              |
-| `presets`       | none                                                                           | Climate presets, see below.                                                                                                                                                      |
+| `presets`       | three defaults                                                                 | Climate presets, see below.                                                                                                                                                      |
 
 A climate preset:
 
@@ -97,6 +109,8 @@ Step types: `target_temp` (`value` 16–30), `fan_level` (`value` 1–7), `recir
 `ac_mode` (`mode`: `auto`, `off`, `quick_heat`, `quick_cool`, `quick_ventilation`, `defrost`),
 `heat` (`target`: `driver_seat`, `passenger_seat`, `steering`, `mirror`; `on`) and
 `preheat_battery`. The editor only offers the steps your car supports.
+
+Without a `presets` key the card shows the three defaults. `presets: []` shows none.
 
 ## On a phone
 

@@ -103,7 +103,8 @@ export class LeapmotorMateCard extends LitElement {
 
   /** Blocks known to draw nothing are left out, so a panel never stays as an empty box. */
   private _shows(b: BlockName, ents: VehicleEntities): boolean {
-    if (b === 'presets') return !!this._config?.presets?.length;
+    // No presets key means the defaults; an empty list means the user removed them all.
+    if (b === 'presets') return this._config?.presets?.length !== 0;
     if (b === 'location') return !!ents.location;
     if (b === 'v2l') return !!(ents.v2l_active ?? ents.v2l_power ?? ents.v2l_session_energy);
     return true;

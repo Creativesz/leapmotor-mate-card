@@ -139,21 +139,6 @@ function fakeHass(states: Record<string, string>, dark: boolean, language = 'en'
   });
 }
 
-const presets: LmcConfig['presets'] = [
-  {
-    id: 'w',
-    name: 'Winter morning',
-    color: '#f59e0b',
-    steps: [{ type: 'target_temp', value: 21 }],
-  },
-  {
-    id: 'c',
-    name: 'Cool down',
-    color: '#38bdf8',
-    steps: [{ type: 'ac_mode', mode: 'quick_cool' }],
-  },
-];
-
 const variants: {
   caption: string;
   page: string;
@@ -259,7 +244,6 @@ for (const [i, v] of variants.entries()) {
   }
   card.setConfig({
     type: 'custom:leapmotor-mate-card',
-    presets,
     ...(shot ? { blocks: DEFAULT_BLOCKS.filter((b) => b !== 'location') } : {}),
     ...v.config,
   });

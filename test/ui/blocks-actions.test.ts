@@ -169,9 +169,15 @@ describe('lmc-presets', () => {
   };
   const tap = (el: Block) => root(el).querySelector<HTMLButtonElement>('button.preset')!.click();
 
-  it('renders nothing without presets', async () => {
+  it('shows the default presets until configured; an empty list shows none', async () => {
     const el = await mount('lmc-presets', fakeHass());
-    expect(root(el).querySelector('button')).toBeNull();
+    expect([...root(el).querySelectorAll('button')].map((b) => b.textContent!.trim())).toEqual([
+      'Winter morning',
+      'Cool down',
+      'Defrost',
+    ]);
+    const none = await mount('lmc-presets', fakeHass(), { presets: [] });
+    expect(root(none).querySelector('button')).toBeNull();
   });
 
   it('a failing second step shows its name and the error', async () => {

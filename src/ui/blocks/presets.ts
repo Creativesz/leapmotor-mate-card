@@ -4,6 +4,7 @@ import type { HomeAssistant, LmcConfig, Preset, PresetStep, StepState } from '..
 import type { VehicleEntities } from '../../core/resolve';
 import { runSteps } from '../../core/commands';
 import { t } from '../../core/i18n';
+import { presetsOf } from '../../core/presets';
 import { blockStyles, confirm, numText } from './format';
 
 const ICON: Record<StepState, string> = {
@@ -90,7 +91,7 @@ export class LmcPresets extends LitElement {
 
   render() {
     const { hass } = this;
-    const presets = this.config?.presets ?? [];
+    const presets = hass ? presetsOf(hass, this.config) : [];
     if (!hass || !this.ents || !presets.length) return nothing;
     const run = this._run;
     return html`<div class="block">

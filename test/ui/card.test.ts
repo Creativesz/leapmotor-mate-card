@@ -34,17 +34,16 @@ describe('card shell', () => {
       'lmc-status',
       'lmc-car',
       'lmc-quick-actions',
+      'lmc-presets',
       'lmc-charges',
       'lmc-trips',
       'lmc-location',
     ]);
   });
 
-  it('shows presets only when some are configured', async () => {
-    const card = await mount({
-      presets: [{ id: 'p', name: 'Warm', steps: [{ type: 'preheat_battery' }] }],
-    });
-    expect(blockTags(card)).toContain('lmc-presets');
+  it('hides the presets block once every preset is removed', async () => {
+    const card = await mount({ presets: [] });
+    expect(blockTags(card)).not.toContain('lmc-presets');
   });
 
   it('renders only configured blocks; panels follow their first block, unknown ones ignored', async () => {

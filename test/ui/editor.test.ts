@@ -249,8 +249,26 @@ describe('leapmotor-mate-card-editor', () => {
     expect(last().quick_actions!.slice(0, 2)).toEqual(['find_car', 'lock']);
   });
 
-  it('adding a preset gives it a colour and a target_temp step', async () => {
+  it('starts from the default presets; removing one keeps the rest, removing all keeps none', async () => {
     const { el, last } = await mount(base);
+    let { root } = await rows(el, 'lmc-presets-editor');
+    expect([...root.querySelectorAll('.name')].map((n) => n.textContent)).toEqual([
+      'Winter morning',
+      'Cool down',
+      'Defrost',
+    ]);
+    root.querySelector<HTMLElement>('.remove')!.click();
+    expect(last().presets!.map((p) => p.id)).toEqual(['cool_down', 'defrost']);
+    for (let i = 0; i < 2; i++) {
+      el.setConfig(last());
+      ({ root } = await rows(el, 'lmc-presets-editor'));
+      root.querySelector<HTMLElement>('.remove')!.click();
+    }
+    expect(last().presets).toEqual([]);
+  });
+
+  it('adding a preset gives it a colour and a target_temp step', async () => {
+    const { el, last } = await mount({ ...base, presets: [] });
     const { owner } = await rows(el, 'lmc-presets-editor');
     let { root } = await rows(el, 'lmc-presets-editor');
     owner.querySelector<HTMLElement>('.add-preset')!.click();

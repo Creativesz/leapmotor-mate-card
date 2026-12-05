@@ -23,7 +23,8 @@ if (!window.customCards.some((c) => c.type === 'leapmotor-mate-card')) {
   window.customCards.push({
     type: 'leapmotor-mate-card',
     name: 'Leapmotor Mate Card',
-    description: 'Status, climate presets and history for Leapmotor vehicles',
+    description:
+      'Status, climate presets and history for Leapmotor cars. Needs the Leapmotor Mate add-on.',
     preview: true,
   });
 }

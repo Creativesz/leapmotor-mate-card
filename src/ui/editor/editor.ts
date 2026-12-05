@@ -9,6 +9,7 @@ import { ALL_QUICK_ACTIONS, DEFAULT_QUICK_ACTIONS, ICONS } from '../blocks/quick
 import { ALL_BLOCKS, configBlocks } from '../card';
 import './toggle-list';
 import './presets-editor';
+import { presetsOf } from '../../core/presets';
 
 /** Shown in the number fields when unset, matching the blocks' own defaults. */
 const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
@@ -319,10 +320,9 @@ export class LeapmotorMateCardEditor extends LitElement {
         html`<p class="help">${t(hass, 'editor.presets_help')}</p>
           <lmc-presets-editor
             .hass=${hass}
-            .presets=${config.presets ?? []}
+            .presets=${presetsOf(hass, config)}
             .ents=${res.ok ? res.entities : undefined}
-            @lmc-change=${(e: CustomEvent<Preset[]>) =>
-              this._patch({ presets: e.detail.length ? e.detail : undefined })}
+            @lmc-change=${(e: CustomEvent<Preset[]>) => this._patch({ presets: e.detail })}
           ></lmc-presets-editor>`,
       )}
       ${panel('advanced', form('advanced'))}

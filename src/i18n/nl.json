@@ -198,5 +198,8 @@
   "editor.steps": "Stappen",
   "editor.steps_count": "{n} stappen",
   "editor.step_on": "Aan",
-  "editor.remove_preset": "Preset verwijderen"
+  "editor.remove_preset": "Preset verwijderen",
+  "preset.winter_morning": "Wintermorgen",
+  "preset.cool_down": "Afkoelen",
+  "preset.defrost": "Ontdooien"
 }

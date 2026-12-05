@@ -198,5 +198,8 @@
   "editor.steps": "Steps",
   "editor.steps_count": "{n} steps",
   "editor.step_on": "On",
-  "editor.remove_preset": "Delete preset"
+  "editor.remove_preset": "Delete preset",
+  "preset.winter_morning": "Winter morning",
+  "preset.cool_down": "Cool down",
+  "preset.defrost": "Defrost"
 }
