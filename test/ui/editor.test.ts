@@ -341,16 +341,11 @@ describe('leapmotor-mate-card-editor', () => {
       'mdi:bullhorn',
     );
     flip(root, 'find_car', false);
-    expect(last().quick_actions).toEqual([
-      'lock',
-      'open_trunk',
-      'close_windows',
-      'preheat_battery',
-    ]);
+    expect(last().quick_actions).toEqual(['lock', 'trunk', 'windows', 'preheat_battery']);
     el.setConfig(last());
-    // Find car stays in place while off; dragging open_trunk to the top makes it the first button.
+    // Find car stays in place while off; dragging trunk to the top makes it the first button.
     move(sortable, 2, 0);
-    expect(last().quick_actions!.slice(0, 2)).toEqual(['open_trunk', 'lock']);
+    expect(last().quick_actions!.slice(0, 2)).toEqual(['trunk', 'lock']);
   });
 
   it('starts from the default presets; removing one keeps the rest, removing all keeps none', async () => {
@@ -576,21 +571,27 @@ describe('leapmotor-mate-card-editor', () => {
     el.setConfig(last());
     await el.updateComplete;
     expect(form(el).data.model_family).toBe('b05');
-    expect(options(form(el), 'vehicle_model')).toEqual(['b05-56', 'b05-67']);
+    expect(options(form(el), 'vehicle_model')).toEqual(['b05-56', 'b05-67', 'b05-67-design']);
     await formChange(el, { vehicle_model: 'b05-67' });
     expect(last().vehicle_model).toBe('b05-67');
     await formChange(el, { model_family: 'custom' });
     expect(last().vehicle_model).toBe('custom');
   });
 
-  it('accent colour sits behind a switch that starts from the style accent', async () => {
+  it('own colours sit behind a switch that starts from the style colours', async () => {
     const { el, last } = await mount({ ...base, style: 'mate' });
-    expect(form(el).schema.map((x) => x.name)).not.toContain('color_accent');
-    await formChange(el, { accent_custom: true });
-    expect(last().colors).toEqual({ accent: '#22c55e' });
+    expect(JSON.stringify(form(el).schema)).not.toContain('color_accent');
+    await formChange(el, { colors_custom: true });
+    expect(last().colors).toEqual({
+      accent: '#22c55e',
+      background: '#111a2b',
+      surface: '#1b2638',
+      text: '#f8fafc',
+    });
     el.setConfig(last());
     await el.updateComplete;
-    await formChange(el, { accent_custom: false });
+    expect(JSON.stringify(form(el).schema)).toContain('color_background');
+    await formChange(el, { colors_custom: false });
     expect(last()).not.toHaveProperty('colors');
   });
 

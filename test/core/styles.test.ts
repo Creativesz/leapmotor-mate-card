@@ -59,6 +59,10 @@ describe('STYLES', () => {
 
   it('clean maps to HA theme vars', () => {
     expect(STYLES.clean.light['--lmc-bg']).toBe('var(--card-background-color)');
-    expect(STYLES.clean.light['--lmc-radius']).toBe('var(--ha-card-border-radius, 12px)');
+  });
+
+  it('every style has the same corner radius as App', () => {
+    for (const st of Object.values(STYLES))
+      for (const pal of [st.light, st.dark]) expect(pal['--lmc-radius']).toBe('20px');
   });
 });

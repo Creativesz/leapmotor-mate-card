@@ -11,7 +11,7 @@ const cleanPalette: Palette = {
   '--lmc-ok': 'var(--success-color, #43a047)',
   '--lmc-warning': 'var(--warning-color, #ffa600)',
   '--lmc-alert': 'var(--error-color, #db4437)',
-  '--lmc-radius': 'var(--ha-card-border-radius, 12px)',
+  '--lmc-radius': '20px',
   '--lmc-glow': 'none',
 };
 
@@ -25,7 +25,7 @@ const matePalette: Palette = {
   '--lmc-ok': '#22c55e',
   '--lmc-warning': '#f59e0b',
   '--lmc-alert': '#f87171',
-  '--lmc-radius': '16px',
+  '--lmc-radius': '20px',
   '--lmc-glow': 'none',
 };
 
@@ -45,7 +45,7 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
       '--lmc-ok': '#0a8f4e',
       '--lmc-warning': '#a16207',
       '--lmc-alert': '#d61f4f',
-      '--lmc-radius': '16px',
+      '--lmc-radius': '20px',
       '--lmc-glow': '0 0 10px rgba(0, 144, 184, 0.35)',
     },
     dark: {
@@ -57,7 +57,7 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
       '--lmc-ok': '#39ff88',
       '--lmc-warning': '#ffc400',
       '--lmc-alert': '#ff3d71',
-      '--lmc-radius': '16px',
+      '--lmc-radius': '20px',
       '--lmc-glow': '0 0 12px rgba(0, 229, 255, 0.55)',
     },
   },

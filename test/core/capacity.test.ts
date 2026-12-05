@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MODELS, capacityFor } from '../../src/core/capacity';
+import { MODELS, capacityFor, familyOf } from '../../src/core/capacity';
 import type { LmcConfig } from '../../src/types';
 
 const cfg = (c: Partial<LmcConfig>): LmcConfig => ({ type: 'custom:leapmotor-mate-card', ...c });
@@ -14,6 +14,14 @@ describe('MODELS', () => {
       expect(m.kwh).toBeGreaterThan(0);
       expect(m.source.startsWith('https://')).toBe(true);
     }
+  });
+
+  it('names the version and battery; a version id keeps its family', () => {
+    expect(MODELS.find((m) => m.id === 'b05-67-design')?.label).toBe(
+      'B05 — Design ProMax — 67.1 kWh',
+    );
+    expect(familyOf('b05-67-design')).toBe('b05');
+    expect(familyOf('b10-reev-19-design')).toBe('b10-reev');
   });
 
   it('has unique ids', () => {

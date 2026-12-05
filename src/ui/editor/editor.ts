@@ -22,8 +22,21 @@ import { requestSync } from '../../core/schedule';
 /** Shown in the number fields when unset, matching the blocks' own defaults. */
 const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
 
-// Only the accent is offered; the other colours (and radius, glow) still work from YAML.
-const COLOR_KEYS = ['accent'] as const;
+// Offered behind "Own colours"; ok/warning/alert, radius and glow still work from YAML.
+const COLOR_KEYS = ['accent', 'background', 'surface', 'text'] as const;
+/** Start values for "Own colours" when the style's own value is a theme variable. */
+const FALLBACK = {
+  dark: { accent: '#03a9f4', background: '#1c1c1c', surface: '#2a2a2a', text: '#e1e1e1' },
+  light: { accent: '#03a9f4', background: '#ffffff', surface: '#f2f4f7', text: '#212121' },
+};
+const STYLE_VAR = {
+  accent: '--lmc-accent',
+  background: '--lmc-bg',
+  surface: '--lmc-surface',
+  text: '--lmc-text',
+};
+/** Explanations under the fields that are not obvious. */
+const HELP = ['style', 'colors_custom', 'animations'];
 const PLAIN_KEYS = [
   'device',
   'name',
@@ -102,7 +115,7 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
                   mode: 'dropdown',
                   options: (FAMILIES.find((f) => f.id === family)?.variants ?? []).map((m) => ({
                     value: m.id,
-                    label: m.label.split(' — ')[1],
+                    label: m.label.split(' — ').slice(1).join(' — '),
                   })),
                 },
               },
@@ -161,9 +174,15 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
       ...(toRgb(config.car_color)
         ? [{ name: 'car_color_custom', selector: { color_rgb: {} } }]
         : []),
-      { name: 'accent_custom', selector: { boolean: {} } },
-      ...(config.colors?.accent !== undefined
-        ? [{ name: 'color_accent', selector: { color_rgb: {} } }]
+      { name: 'colors_custom', selector: { boolean: {} } },
+      ...(COLOR_KEYS.some((k) => config.colors?.[k] !== undefined)
+        ? [
+            {
+              type: 'grid',
+              name: '',
+              schema: COLOR_KEYS.map((k) => ({ name: `color_${k}`, selector: { color_rgb: {} } })),
+            },
+          ]
         : []),
       { name: 'animations', selector: { boolean: {} } },
     ],
@@ -187,7 +206,7 @@ function formData(c: LmcConfig): FormData {
   for (const [k, v] of Object.entries(DEFAULTS)) d[k] ??= v;
   d.model_family = modelFamily(c);
   for (const k of COLOR_KEYS) d[`color_${k}`] = toRgb(c.colors?.[k]);
-  d.accent_custom = c.colors?.accent !== undefined;
+  d.colors_custom = COLOR_KEYS.some((k) => c.colors?.[k] !== undefined);
   d.image_mode = imageMode(c.image);
   d.image_url = d.image_mode === 'url' ? c.image : undefined;
   const custom = toRgb(c.car_color);
@@ -310,11 +329,13 @@ export class LeapmotorMateCardEditor extends LitElement {
         colors[k] = rgb ? toHex(rgb) : undefined;
       }
     }
-    if (changed('accent_custom')) {
-      // Switching it on starts from the style's own accent, so nothing jumps to black.
-      const dark = this.hass?.themes?.darkMode ?? true;
-      const own = STYLES[config.style ?? DEFAULT_STYLE][dark ? 'dark' : 'light']['--lmc-accent'];
-      colors.accent = v.accent_custom ? (own.startsWith('#') ? own : '#22c55e') : undefined;
+    if (changed('colors_custom')) {
+      // Switching it on starts from the style's own colours, so nothing jumps to black.
+      const mode = (this.hass?.themes?.darkMode ?? true) ? 'dark' : 'light';
+      for (const k of COLOR_KEYS) {
+        const own = STYLES[config.style ?? DEFAULT_STYLE][mode][STYLE_VAR[k]];
+        colors[k] = v.colors_custom ? (own.startsWith('#') ? own : FALLBACK[mode][k]) : undefined;
+      }
     }
     const c = clean(colors);
     next.colors = Object.keys(c).length ? c : undefined;
@@ -333,6 +354,8 @@ export class LeapmotorMateCardEditor extends LitElement {
         .data=${formData(config)}
         .schema=${sch[sec]}
         .computeLabel=${(s: { name: string }) => t(hass, `editor.${s.name}`)}
+        .computeHelper=${(s: { name: string }) =>
+          HELP.includes(s.name) ? t(hass, `editor.help.${s.name}`) : undefined}
         @value-changed=${this._formChanged}
       ></ha-form>`;
     const panel = (key: string, body: unknown, expanded = false) =>

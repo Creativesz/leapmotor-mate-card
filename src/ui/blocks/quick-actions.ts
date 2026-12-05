@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig, QuickActionId } from '../../types';
-import { str, type VehicleEntities } from '../../core/resolve';
+import { num, str, type VehicleEntities } from '../../core/resolve';
 import { NEEDS_CONFIRM, quickActionCall, waitForState } from '../../core/commands';
 import { t } from '../../core/i18n';
 import { blockStyles, confirm } from './format';
@@ -8,29 +8,73 @@ import { blockStyles, confirm } from './format';
 export const ALL_QUICK_ACTIONS: QuickActionId[] = [
   'lock',
   'find_car',
-  'open_trunk',
-  'close_trunk',
-  'open_windows',
-  'close_windows',
+  'trunk',
+  'windows',
+  'sunshade',
   'preheat_battery',
   'unlock_charge_cable',
-  'open_sunshade',
-  'close_sunshade',
 ];
 const KNOWN = new Set<string>(ALL_QUICK_ACTIONS);
 
 export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = [
   'lock',
   'find_car',
-  'open_trunk',
-  'close_windows',
+  'trunk',
+  'windows',
   'preheat_battery',
 ];
 
-/** Lock and unlock are one button now; older configs may still list 'unlock'. */
+/** Buttons that show a state and do the opposite: [action when on (locked/open), when off]. */
+const TOGGLES: Partial<Record<QuickActionId, [QuickActionId, QuickActionId]>> = {
+  lock: ['unlock', 'lock'],
+  trunk: ['close_trunk', 'open_trunk'],
+  windows: ['close_windows', 'open_windows'],
+  sunshade: ['close_sunshade', 'open_sunshade'],
+};
+/** Older configs list each half; they now share one button. */
+const PART_OF: Partial<Record<QuickActionId, QuickActionId>> = {
+  unlock: 'lock',
+  open_trunk: 'trunk',
+  close_trunk: 'trunk',
+  open_windows: 'windows',
+  close_windows: 'windows',
+  open_sunshade: 'sunshade',
+  close_sunshade: 'sunshade',
+};
 export const normalizeActions = (ids: QuickActionId[]): QuickActionId[] => [
-  ...new Set(ids.map((id): QuickActionId => (id === 'unlock' ? 'lock' : id))),
+  ...new Set(ids.map((id) => PART_OF[id] ?? id)),
 ];
+
+/** Locked, open or closed as the car reports it; null when it does not. */
+function stateOf(id: QuickActionId, hass: HomeAssistant, ents: VehicleEntities) {
+  const on = (e?: string) => (str(hass, e) === null ? null : str(hass, e) === 'on');
+  switch (id) {
+    case 'lock': {
+      const s = str(hass, ents.door_lock);
+      return s === 'locked' ? true : s === 'unlocked' ? false : null;
+    }
+    case 'trunk':
+      return on(ents.trunk);
+    case 'windows':
+      return on(ents.any_window);
+    case 'sunshade': {
+      const pos = num(hass, ents.sunshade_position);
+      return on(ents.sunshade) ?? (pos === null ? null : pos > 0);
+    }
+    default:
+      return null;
+  }
+}
+
+/** What a tap sends: the opposite of the state; unknown state does the usual, safe thing. */
+function actionOf(id: QuickActionId, hass: HomeAssistant, ents: VehicleEntities): QuickActionId {
+  const pair = TOGGLES[id];
+  if (!pair) return id;
+  const s = stateOf(id, hass, ents);
+  if (s !== null) return s ? pair[0] : pair[1];
+  // Unknown: lock, close windows and sunshade, open the trunk.
+  return id === 'trunk' ? pair[1] : id === 'lock' ? 'lock' : pair[0];
+}
 
 type Feedback = 'waiting' | 'sent' | 'failed';
 
@@ -47,9 +91,25 @@ export const ICONS: Record<QuickActionId, string> = {
   unlock_charge_cable: 'mdi:ev-plug-type2',
   open_sunshade: 'mdi:weather-sunny',
   close_sunshade: 'mdi:weather-sunny-off',
+  trunk: 'mdi:car-back',
+  windows: 'mdi:car-door',
+  sunshade: 'mdi:weather-sunny',
 };
 
-const STATE_ICON = { locked: 'mdi:lock', unlocked: 'mdi:lock-open-variant' };
+/** Icon, label key and look per state of a toggle button. */
+const LOOK: Partial<Record<QuickActionId, Record<'on' | 'off', [string, string, string]>>> = {
+  lock: { on: ['mdi:lock', 'locked', 'ok'], off: ['mdi:lock-open-variant', 'unlocked', 'warn'] },
+  trunk: { on: ['mdi:car-back', 'trunk_open', 'warn'], off: ['mdi:car-back', 'trunk_closed', ''] },
+  windows: {
+    on: ['mdi:window-open-variant', 'windows_open', 'warn'],
+    off: ['mdi:window-closed-variant', 'windows_closed', ''],
+  },
+  // An open sunshade is fine, so it is only lit, not a warning.
+  sunshade: {
+    on: ['mdi:weather-sunny', 'sunshade_open', 'lit'],
+    off: ['mdi:weather-sunny-off', 'sunshade_closed', ''],
+  },
+};
 
 /** The entity and state that prove an action took effect, when the car reports it. */
 function confirmation(id: QuickActionId, ents: VehicleEntities): [string, string] | null {
@@ -57,6 +117,10 @@ function confirmation(id: QuickActionId, ents: VehicleEntities): [string, string
     return [ents.door_lock, id === 'lock' ? 'locked' : 'unlocked'];
   if ((id === 'open_trunk' || id === 'close_trunk') && ents.trunk)
     return [ents.trunk, id === 'open_trunk' ? 'on' : 'off'];
+  if ((id === 'open_windows' || id === 'close_windows') && ents.any_window)
+    return [ents.any_window, id === 'open_windows' ? 'on' : 'off'];
+  if ((id === 'open_sunshade' || id === 'close_sunshade') && ents.sunshade)
+    return [ents.sunshade, id === 'open_sunshade' ? 'on' : 'off'];
   return null;
 }
 
@@ -104,9 +168,8 @@ export class LmcQuickActions extends LitElement {
     if (this._busy.has(id)) return;
     this._busy.add(id);
     try {
-      // The one lock button does the opposite of the car's state.
-      const action: QuickActionId =
-        id === 'lock' && str(hass, ents.door_lock) === 'locked' ? 'unlock' : id;
+      // A toggle button does the opposite of the car's state.
+      const action = actionOf(id, hass, ents);
       if (NEEDS_CONFIRM.has(action) && !(await confirm(this, t(hass, `confirm.${action}`)))) return;
       const c = quickActionCall(action, ents);
       if (!c) return;
@@ -125,30 +188,31 @@ export class LmcQuickActions extends LitElement {
     const { hass, ents } = this;
     if (!hass || !ents) return nothing;
     const ids = normalizeActions(this.config?.quick_actions ?? DEFAULT_QUICK_ACTIONS).filter(
-      (id) => KNOWN.has(id) && quickActionCall(id, ents),
+      (id) =>
+        KNOWN.has(id) &&
+        (TOGGLES[id]
+          ? TOGGLES[id].some((a) => quickActionCall(a, ents))
+          : quickActionCall(id, ents)),
     );
     if (!ids.length) return nothing;
-    const lock = str(hass, ents.door_lock);
     const last = this._lastId && this._feedback[this._lastId];
     return html`<div class="block">
       <div class="actions">
         ${ids.map((id) => {
-          // The lock button shows the car's state: green locked, orange not locked.
-          const state = id === 'lock' && (lock === 'locked' || lock === 'unlocked') ? lock : '';
-          const label = state ? t(hass, `qa.${state}`) : t(hass, `qa.${id}`);
-          const full = state
-            ? `${label}. ${t(hass, state === 'locked' ? 'qa.tap_unlock' : 'qa.tap_lock')}`
-            : label;
+          // Toggle buttons show the car's state: green locked, orange not locked or open.
+          const s = LOOK[id] ? stateOf(id, hass, ents) : null;
+          const look = s === null ? undefined : LOOK[id]![s ? 'on' : 'off'];
+          const label = look ? t(hass, `qa.${look[1]}`) : t(hass, `qa.${id}`);
+          const hint = look ? t(hass, `qa.tap_${actionOf(id, hass, ents).split('_')[0]}`) : '';
+          const full = look ? `${label}. ${hint}` : label;
           const fb = this._feedback[id];
           return html`<button
-            class="action ${id} ${fb ?? ''} ${state}"
+            class="action ${id} ${fb ?? ''} ${look?.[2] ?? ''}"
             aria-label=${fb ? `${full}: ${t(hass, `qa.${fb}`)}` : full}
             title=${full}
             @click=${() => void this._tap(id)}
           >
-            <span class="well"
-              ><ha-icon .icon=${state ? STATE_ICON[state] : ICONS[id]}></ha-icon
-            ></span>
+            <span class="well"><ha-icon .icon=${look?.[0] ?? ICONS[id]}></ha-icon></span>
             <span class="name">${label}</span>
           </button>`;
         })}
@@ -191,20 +255,25 @@ export class LmcQuickActions extends LitElement {
         background: var(--lmc-surface-2);
         --mdc-icon-size: 22px;
       }
-      .locked .well {
+      .ok .well {
         border-color: var(--lmc-c-ok);
         background: color-mix(in srgb, var(--lmc-c-ok) 22%, transparent);
         color: var(--lmc-c-ok);
       }
-      .unlocked .well {
+      .warn .well {
         border-color: var(--lmc-c-warning);
         background: color-mix(in srgb, var(--lmc-c-warning) 22%, transparent);
         color: var(--lmc-c-warning);
       }
-      .locked .name {
+      .ok .name {
         color: var(--lmc-c-ok);
       }
-      .unlocked .name {
+      .lit .well {
+        border-color: var(--lmc-c-accent);
+        background: color-mix(in srgb, var(--lmc-c-accent) 22%, transparent);
+        color: var(--lmc-c-accent);
+      }
+      .warn .name {
         color: var(--lmc-c-warning);
         font-weight: 600;
       }

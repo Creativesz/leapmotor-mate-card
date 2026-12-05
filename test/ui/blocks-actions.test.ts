@@ -127,7 +127,7 @@ describe('lmc-quick-actions', () => {
     const el = await mount('lmc-quick-actions', fakeHass());
     expect(root(el).querySelectorAll('button.action.lock')).toHaveLength(1);
     expect(button(el, 'unlock')).toBeNull();
-    expect(button(el, 'lock')!.classList.contains('locked')).toBe(true);
+    expect(button(el, 'lock')!.classList.contains('ok')).toBe(true);
     expect(button(el, 'lock')!.textContent).toContain('Locked');
     document.body.innerHTML = '';
     const open = await mount(
@@ -136,9 +136,32 @@ describe('lmc-quick-actions', () => {
       { quick_actions: ['unlock', 'lock', 'find_car'] },
     );
     expect(root(open).querySelectorAll('button.action.lock')).toHaveLength(1);
-    expect(button(open, 'lock')!.classList.contains('unlocked')).toBe(true);
+    expect(button(open, 'lock')!.classList.contains('warn')).toBe(true);
     expect(button(open, 'lock')!.textContent).toContain('Not locked');
     expect(button(open, 'lock')!.getAttribute('aria-label')).toBe('Not locked. Tap to lock');
+  });
+
+  it('trunk, windows and sunshade are one button each that does the opposite', async () => {
+    const hass = fakeHass({
+      states: {
+        [`binary_sensor.${P}_any_window`]: 'on',
+        [`binary_sensor.${P}_trunk`]: 'off',
+      },
+    });
+    const el = await mount('lmc-quick-actions', hass, {
+      quick_actions: ['open_windows', 'close_windows', 'open_trunk', 'sunshade'],
+    });
+    expect(root(el).querySelectorAll('button.action.windows')).toHaveLength(1);
+    expect(button(el, 'windows')!.classList.contains('warn')).toBe(true);
+    expect(button(el, 'windows')!.textContent).toContain('Windows open');
+    expect(button(el, 'trunk')!.textContent).toContain('Trunk closed');
+    expect(button(el, 'trunk')!.getAttribute('aria-label')).toBe('Trunk closed. Tap to open');
+    button(el, 'windows')!.click();
+    await vi.waitFor(() =>
+      expect(hass.callService).toHaveBeenCalledWith('button', 'press', undefined, {
+        entity_id: `button.${P}_close_windows`,
+      }),
+    );
   });
 
   it('Dutch ready line', async () => {

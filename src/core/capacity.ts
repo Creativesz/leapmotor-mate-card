@@ -8,30 +8,41 @@ export interface ModelInfo {
   source: string;
 }
 
-const NL = 'https://www.leapmotor.net/nl-nl/modellen/';
-const C10_PRICES =
-  'https://www.leapmotor.net/docs/lpmiwebsitenlnllibraries/prijslijsten/my27/leapmotor-c10-prijslijst_2026.pdf';
+const CONFIGURATOR = 'https://www.leapmotor.net/nl-nl/tools/configurator/';
 
-// Official pages give "Batterijcapaciteit" without saying gross or net, so every figure is
-// treated as nominal (usable: false) and capacityFor marks it an estimate.
+/** One version: model family, the version as Leapmotor names it, and its battery. */
+const m = (id: string, family: string, version: string, kwh: number, page: string): ModelInfo => ({
+  id,
+  label: `${family} — ${version} — ${kwh.toFixed(1)} kWh`,
+  kwh,
+  usable: false,
+  source: CONFIGURATOR + page,
+});
+
+// Versions and batteries from Leapmotor's Dutch configurator (December 2026), plus the B10's
+// earlier 56.2 kWh battery. Official figures do not say gross or net, so every one is nominal
+// (usable: false) and capacityFor marks it an estimate. Ids of older releases stay valid.
 export const MODELS: ModelInfo[] = [
-  { id: 'b03x-40', label: 'B03X — 39.8 kWh', kwh: 39.8, usable: false, source: `${NL}b03x` },
-  { id: 'b03x-53', label: 'B03X — 53.0 kWh', kwh: 53.0, usable: false, source: `${NL}b03x` },
-  { id: 'b05-56', label: 'B05 — 56.2 kWh', kwh: 56.2, usable: false, source: `${NL}b05` },
-  { id: 'b05-67', label: 'B05 — 67.1 kWh', kwh: 67.1, usable: false, source: `${NL}b05` },
-  { id: 'b10-56', label: 'B10 — 56.2 kWh', kwh: 56.2, usable: false, source: `${NL}b10` },
-  { id: 'b10-67', label: 'B10 — 67.1 kWh', kwh: 67.1, usable: false, source: `${NL}b10` },
-  {
-    id: 'b10-reev-19',
-    label: 'B10 REEV — 18.8 kWh',
-    kwh: 18.8,
-    usable: false,
-    source: `${NL}b10-hybrid`,
-  },
-  { id: 'c10-70', label: 'C10 — 69.9 kWh', kwh: 69.9, usable: false, source: C10_PRICES },
-  { id: 'c10-82', label: 'C10 — 81.9 kWh', kwh: 81.9, usable: false, source: C10_PRICES },
-  { id: 'c10-reev-28', label: 'C10 REEV — 28.4 kWh', kwh: 28.4, usable: false, source: C10_PRICES },
-  { id: 't03-37', label: 'T03 — 37.3 kWh', kwh: 37.3, usable: false, source: `${NL}t03` },
+  m('b03-40', 'B03', 'Look Pro', 39.8, 'b03'),
+  m('b03-53', 'B03', 'Design ProMax', 53.0, 'b03'),
+  m('b03x-40', 'B03X', 'Life Pro', 39.8, 'b03x'),
+  m('b03x-53', 'B03X', 'Life ProMax', 53.0, 'b03x'),
+  m('b03x-53-design', 'B03X', 'Design ProMax', 53.0, 'b03x'),
+  m('b05-56', 'B05', 'Life Pro', 56.2, 'b05'),
+  m('b05-67', 'B05', 'Life ProMax', 67.1, 'b05'),
+  m('b05-67-design', 'B05', 'Design ProMax', 67.1, 'b05'),
+  m('b10-56', 'B10', 'Pro', 56.2, 'b10'),
+  m('b10-61', 'B10', 'Life Pro', 60.8, 'b10'),
+  m('b10-67', 'B10', 'Design ProMax', 67.1, 'b10'),
+  m('b10-reev-19', 'B10 Hybrid EV', 'Life Hybrid EV', 18.8, 'b10-hybrid'),
+  m('b10-reev-19-design', 'B10 Hybrid EV', 'Design Hybrid EV', 18.8, 'b10-hybrid'),
+  m('c10-70', 'C10', 'Life Pro', 69.9, 'c10'),
+  m('c10-70-design', 'C10', 'Design Pro', 69.9, 'c10'),
+  m('c10-82', 'C10', 'Design ProMax', 81.9, 'c10'),
+  m('c10-82-awd', 'C10', 'Design ProMax AWD', 81.9, 'c10'),
+  m('c10-reev-28', 'C10 Hybrid EV', 'Life Hybrid EV', 28.4, 'c10'),
+  m('c10-reev-28-design', 'C10 Hybrid EV', 'Design Hybrid EV', 28.4, 'c10'),
+  m('t03-37', 'T03', 'Design', 37.3, 't03'),
 ];
 
 export function capacityFor(config: LmcConfig): { kwh: number; estimate: boolean } | null {
@@ -44,8 +55,8 @@ export function capacityFor(config: LmcConfig): { kwh: number; estimate: boolean
   return m ? { kwh: m.kwh, estimate: !m.usable } : null;
 }
 
-/** Model family of a MODELS id (`b05-67` → `b05`, `b10-reev-19` → `b10-reev`). */
-export const familyOf = (id: string) => id.replace(/-\d+$/, '');
+/** Model family of a MODELS id (`b05-67-design` → `b05`, `b10-reev-19` → `b10-reev`). */
+export const familyOf = (id: string) => id.replace(/-\d+(-[a-z]+)?$/, '');
 
 /** Families in MODELS order, each with its label and its battery variants. */
 export const FAMILIES = [...new Set(MODELS.map((m) => familyOf(m.id)))].map((id) => {

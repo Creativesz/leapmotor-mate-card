@@ -64,6 +64,8 @@ export function stepToCall(step: PresetStep, ents: VehicleEntities): ServiceCall
 export const MAX_WAIT_MINUTES = 10;
 
 export function quickActionCall(id: QuickActionId, ents: VehicleEntities): ServiceCall | null {
+  // Toggle buttons: the button itself picks the open or close action.
+  if (id === 'trunk' || id === 'windows' || id === 'sunshade') return null;
   return id === 'lock' || id === 'unlock'
     ? call(ents, 'door_lock', 'lock', id)
     : call(ents, id, 'button', 'press');

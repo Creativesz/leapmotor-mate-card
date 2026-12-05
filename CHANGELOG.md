@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.7.0
+
+- Trunk, windows and sunshade are one button each, like the lock: it shows the state (orange when
+  the trunk or windows are open) and a tap does the opposite.
+- The model choice names the real versions with their battery, such as **B05 — Life Pro — 56.2
+  kWh** or **C10 — Design ProMax AWD — 81.9 kWh**, taken from Leapmotor's Dutch configurator. The
+  new B03 and the B10's 60.8 kWh battery are in the list too. Your current choice stays valid.
+- All styles now have the same rounded corners as **App**.
+- **Own colours** in the editor: choose the accent, background, panel and text colour yourself.
+- The editor explains the styles, what the accent colour is used for and what **Animations** does
+  (a moving shine over the battery while charging).
+
 ## v0.6.0
 
 - Run a climate preset at a set time: under **Schedule** in the preset, pick a time and the days,

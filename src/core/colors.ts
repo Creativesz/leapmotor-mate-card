@@ -1,4 +1,5 @@
 import type { LmcConfig } from '../types';
+import { familyOf } from './capacity';
 
 /** A factory paint colour. `models` are model families: MODELS ids without the battery size. */
 export interface CarColor {
@@ -67,7 +68,7 @@ export const CAR_COLORS: CarColor[] = [
 ];
 
 /** 'b10-reev-19' → 'b10-reev'. */
-export const modelFamily = (modelId: string) => modelId.replace(/-\d+$/, '');
+export const modelFamily = familyOf;
 
 /** The colours of the configured model, or every colour for a custom or unset model. */
 export function colorsFor(vehicleModel?: string): CarColor[] {

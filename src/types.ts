@@ -53,6 +53,9 @@ export interface Preset {
 }
 export type QuickActionId =
   | 'lock'
+  | 'trunk'
+  | 'windows'
+  | 'sunshade'
   | 'unlock'
   | 'find_car'
   | 'open_trunk'
