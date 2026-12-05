@@ -136,10 +136,18 @@ describe('lmc-status (list)', () => {
   const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
 
   it('unavailable data shows the stale warning on the last-seen row', async () => {
-    const hass = fakeHass({ states: { [`sensor.${P}_battery`]: 'unavailable' } });
+    const hass = fakeHass({
+      states: { [`sensor.${P}_battery`]: 'unavailable', [`sensor.${P}_data_link`]: 'unavailable' },
+    });
     const el = await mount('lmc-status', hass);
     expect(q(el, '.row.seen.stale')).not.toBeNull();
     expect(text(el)).not.toMatch(/NaN|undefined|null/);
+  });
+
+  it('parked for hours without new data: no warning', async () => {
+    const hass = fakeHass({ states: { [`sensor.${P}_data_age`]: '40000' } });
+    const el = await mount('lmc-status', hass);
+    expect(q(el, '.stale')).toBeNull();
   });
 
   it('no stale warning with fresh data', async () => {
@@ -180,7 +188,10 @@ describe('lmc-status (list)', () => {
   });
 
   it('stale data: one warning row with the stale explanation, no second timestamp', async () => {
-    const hass = fakeHass({ states: { [`sensor.${P}_data_timestamp`]: ago(3 * 3600) } });
+    // Driving: no new data for 3 hours is worth a warning.
+    const hass = fakeHass({
+      states: { [`sensor.${P}_data_timestamp`]: ago(3 * 3600), [`sensor.${P}_state`]: 'driving' },
+    });
     const el = await mount('lmc-status', hass);
     const stale = q(el, '.stale')!;
     expect(stale.textContent).toContain('3 hours ago');
@@ -400,7 +411,7 @@ describe('lmc-car', () => {
     expect(q(el, '.roof')!.classList.contains('open')).toBe(true);
     expect(q(el, '.chip.trunk.warning')!.textContent).toContain('Trunk open');
     expect(q(el, '.chip.windows.warning')!.textContent).toContain('Window open');
-    expect(q(el, '.chip.sunshade.warning')!.textContent).toContain('Sunshade open');
+    expect(q(el, '.chip.sunshade:not(.warning)')!.textContent).toContain('Sunshade open');
   });
 
   it('chips in Dutch', async () => {

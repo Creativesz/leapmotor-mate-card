@@ -58,7 +58,7 @@
   "step.state.done": "Klaar",
   "step.state.failed": "Mislukt",
   "step.state.skipped": "Overgeslagen",
-  "qa.lock": "Vergrendelen",
+  "qa.lock": "Vergrendelen / ontgrendelen",
   "qa.unlock": "Ontgrendelen",
   "qa.find_car": "Auto zoeken",
   "qa.open_trunk": "Kofferbak open",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Meteen",
   "editor.timeline_after": "Na {minutes} min",
   "editor.empty_preset": "Lege preset",
-  "editor.no_steps": "Nog geen stappen. Voeg er een toe met de knoppen hieronder."
+  "editor.no_steps": "Nog geen stappen. Voeg er een toe met de knoppen hieronder.",
+  "qa.locked": "Op slot",
+  "qa.unlocked": "Niet op slot",
+  "qa.tap_unlock": "Tik om te ontgrendelen",
+  "qa.tap_lock": "Tik om te vergrendelen",
+  "editor.schedule": "Planning",
+  "editor.scheduled": "Op een vaste tijd uitvoeren",
+  "editor.time": "Tijd",
+  "editor.days": "Dagen",
+  "editor.schedule_help": "Home Assistant voert deze preset zelf uit, ook als niemand het dashboard open heeft. Geen dagen gekozen betekent elke dag.",
+  "schedule.text": "{days} om {time}",
+  "schedule.every_day": "Elke dag",
+  "editor.schedule_failed": "De kaart kon de planning niet in Home Assistant opslaan ({error})."
 }

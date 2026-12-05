@@ -58,7 +58,7 @@
   "step.state.done": "Terminé",
   "step.state.failed": "Échec",
   "step.state.skipped": "Ignoré",
-  "qa.lock": "Verrouiller",
+  "qa.lock": "Verrouiller / déverrouiller",
   "qa.unlock": "Déverrouiller",
   "qa.find_car": "Localiser",
   "qa.open_trunk": "Ouvrir le coffre",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Tout de suite",
   "editor.timeline_after": "Après {minutes} min",
   "editor.empty_preset": "Préréglage vide",
-  "editor.no_steps": "Aucune étape. Ajoutez-en une avec les boutons ci-dessous."
+  "editor.no_steps": "Aucune étape. Ajoutez-en une avec les boutons ci-dessous.",
+  "qa.locked": "Verrouillée",
+  "qa.unlocked": "Non verrouillée",
+  "qa.tap_unlock": "Touchez pour déverrouiller",
+  "qa.tap_lock": "Touchez pour verrouiller",
+  "editor.schedule": "Planification",
+  "editor.scheduled": "Lancer à une heure fixe",
+  "editor.time": "Heure",
+  "editor.days": "Jours",
+  "editor.schedule_help": "Home Assistant lance ce préréglage tout seul, même si personne n'a ouvert le tableau de bord. Aucun jour choisi signifie tous les jours.",
+  "schedule.text": "{days} à {time}",
+  "schedule.every_day": "Tous les jours",
+  "editor.schedule_failed": "La carte n'a pas pu enregistrer la planification dans Home Assistant ({error})."
 }

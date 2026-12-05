@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.6.0
+
+- Run a climate preset at a set time: under **Schedule** in the preset, pick a time and the days,
+  for example **Winter morning** at 07:30 on weekdays. Home Assistant runs it by itself, also when
+  no one has the dashboard open. The card sets up the automation for you when an administrator
+  opens the dashboard; the preset button shows the time.
+- New **Leapmotor Mate Mini Card** for a phone's home screen: battery, range, status and the lock
+  button in one row.
+- Lock and unlock are one button now. It shows the car's state: green **Locked**, or orange **Not
+  locked** so you see at a glance that the car is open. Tap it to do the opposite; unlocking still
+  asks first.
+- An open sunshade is no longer shown as a warning.
+- **Last seen** no longer turns into a warning while the car is parked: a parked car can send
+  nothing for many hours. Parked, the card only warns after a whole day without data; while
+  driving or charging it still warns after 15 minutes.
+
 ## v0.5.0
 
 - Give a step a time limit, in the same row: "Driver seat heating on for 10 minutes", "Open

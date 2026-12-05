@@ -6,6 +6,7 @@ import { runSteps, timeline, undoOf } from '../../core/commands';
 import { ensureScript, needsScript, scriptRunner } from '../../core/ha-script';
 import { t } from '../../core/i18n';
 import { presetsOf } from '../../core/presets';
+import { requestSync, scheduleText } from '../../core/schedule';
 import { blockStyles, confirm, numText } from './format';
 
 const ICON: Record<StepState, string> = {
@@ -82,7 +83,10 @@ export class LmcPresets extends LitElement {
 
   // When an admin opens the dashboard, set up the helper script so other users can run waits too.
   updated() {
-    if (this.hass && needsScript(presetsOf(this.hass, this.config))) void ensureScript(this.hass);
+    if (!this.hass) return;
+    const presets = presetsOf(this.hass, this.config);
+    if (needsScript(presets)) void ensureScript(this.hass);
+    if (this.ents) requestSync(this.hass, presets, this.ents);
   }
 
   private async _tap(preset: Preset) {
@@ -163,11 +167,20 @@ export class LmcPresets extends LitElement {
             html`<button
               class="preset"
               style=${styleMap(p.color ? { '--lmc-preset-color': p.color } : {})}
-              aria-label=${p.name}
+              aria-label=${p.schedule?.time ? `${p.name}, ${scheduleText(hass, p)}` : p.name}
+              title=${p.schedule?.time ? scheduleText(hass, p) : nothing}
               @click=${() => void this._tap(p)}
             >
               ${p.icon ? html`<ha-icon .icon=${p.icon}></ha-icon>` : html`<span class="dot"></span>`}
               <span>${p.name}</span>
+              ${
+                p.schedule?.time
+                  ? html`<span class="when"
+                      ><ha-icon icon="mdi:clock-outline"></ha-icon
+                      >${p.schedule.time.slice(0, 5)}</span
+                    >`
+                  : nothing
+              }
             </button>`,
         )}
       </div>
@@ -221,6 +234,18 @@ export class LmcPresets extends LitElement {
         background: var(--lmc-surface-2);
         font-size: 0.875em;
         font-weight: 500;
+      }
+      .when {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 0.8em;
+        font-weight: 400;
+        color: var(--lmc-c-muted);
+        --mdc-icon-size: 14px;
+      }
+      .when ha-icon {
+        color: inherit;
       }
       .dot {
         width: 8px;

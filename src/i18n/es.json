@@ -58,7 +58,7 @@
   "step.state.done": "Hecho",
   "step.state.failed": "Error",
   "step.state.skipped": "Omitido",
-  "qa.lock": "Bloquear",
+  "qa.lock": "Bloquear / desbloquear",
   "qa.unlock": "Desbloquear",
   "qa.find_car": "Buscar coche",
   "qa.open_trunk": "Abrir maletero",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Enseguida",
   "editor.timeline_after": "Tras {minutes} min",
   "editor.empty_preset": "Ajuste vacío",
-  "editor.no_steps": "Aún no hay pasos. Añade uno con los botones de abajo."
+  "editor.no_steps": "Aún no hay pasos. Añade uno con los botones de abajo.",
+  "qa.locked": "Bloqueado",
+  "qa.unlocked": "Sin bloquear",
+  "qa.tap_unlock": "Toca para desbloquear",
+  "qa.tap_lock": "Toca para bloquear",
+  "editor.schedule": "Programación",
+  "editor.scheduled": "Ejecutar a una hora fija",
+  "editor.time": "Hora",
+  "editor.days": "Días",
+  "editor.schedule_help": "Home Assistant ejecuta este ajuste por sí solo, aunque nadie tenga el panel abierto. Sin días elegidos significa todos los días.",
+  "schedule.text": "{days} a las {time}",
+  "schedule.every_day": "Todos los días",
+  "editor.schedule_failed": "La tarjeta no pudo guardar la programación en Home Assistant ({error})."
 }

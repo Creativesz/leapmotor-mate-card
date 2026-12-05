@@ -227,7 +227,7 @@ const width = params.get('w') ?? '500';
 const only = params.get('v');
 const main = document.getElementById('cards')!;
 for (const [i, v] of variants.entries()) {
-  if (params.has('editor') || (only !== null && String(i) !== only)) continue;
+  if (params.has('editor') || params.has('mini') || (only !== null && String(i) !== only)) continue;
   const fig = document.createElement('figure');
   fig.className = v.page;
   fig.innerHTML = `<figcaption>${v.caption}</figcaption>`;
@@ -366,4 +366,24 @@ if (params.has('editor')) {
   fig.style.cssText = 'width:440px;background:#fff';
   fig.append(ed);
   main.append(fig);
+}
+
+// ?mini: the mini card, locked and unlocked, light and dark.
+if (params.has('mini')) {
+  for (const [lock, dark] of [
+    ['locked', true],
+    ['unlocked', true],
+    ['locked', false],
+  ] as const) {
+    const fig = document.createElement('figure');
+    fig.style.cssText = 'width:360px;background:' + (dark ? '#111' : '#eee');
+    const card = document.createElement('leapmotor-mate-mini-card') as HTMLElement & {
+      setConfig(c: object): void;
+      hass: HomeAssistant;
+    };
+    card.setConfig({ type: 'custom:leapmotor-mate-mini-card' });
+    card.hass = fakeHass({ door_lock: lock }, dark);
+    fig.append(card);
+    main.append(fig);
+  }
 }

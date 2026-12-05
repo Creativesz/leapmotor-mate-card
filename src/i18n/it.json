@@ -58,7 +58,7 @@
   "step.state.done": "Fatto",
   "step.state.failed": "Non riuscito",
   "step.state.skipped": "Saltato",
-  "qa.lock": "Blocca",
+  "qa.lock": "Blocca / sblocca",
   "qa.unlock": "Sblocca",
   "qa.find_car": "Trova auto",
   "qa.open_trunk": "Apri bagagliaio",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Subito",
   "editor.timeline_after": "Dopo {minutes} min",
   "editor.empty_preset": "Preimpostazione vuota",
-  "editor.no_steps": "Ancora nessun passo. Aggiungine uno con i pulsanti qui sotto."
+  "editor.no_steps": "Ancora nessun passo. Aggiungine uno con i pulsanti qui sotto.",
+  "qa.locked": "Bloccata",
+  "qa.unlocked": "Non bloccata",
+  "qa.tap_unlock": "Tocca per sbloccare",
+  "qa.tap_lock": "Tocca per bloccare",
+  "editor.schedule": "Programmazione",
+  "editor.scheduled": "Esegui a un orario fisso",
+  "editor.time": "Ora",
+  "editor.days": "Giorni",
+  "editor.schedule_help": "Home Assistant esegue questa preimpostazione da solo, anche se nessuno ha la dashboard aperta. Nessun giorno scelto significa ogni giorno.",
+  "schedule.text": "{days} alle {time}",
+  "schedule.every_day": "Ogni giorno",
+  "editor.schedule_failed": "La scheda non è riuscita a salvare la programmazione in Home Assistant ({error})."
 }

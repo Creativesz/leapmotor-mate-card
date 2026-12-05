@@ -78,24 +78,24 @@ type: custom:leapmotor-mate-card
 
 All options:
 
-| Option          | Default                                                                        | What it does                                                                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device`        | the first Mate car                                                             | The device id of the car.                                                                                                                                                        |
-| `name`          | the device name                                                                | The name under the car.                                                                                                                                                          |
-| `language`      | your profile language                                                          | `cs`, `de`, `en`, `es`, `fr`, `hr`, `it`, `nl`, `pl` or `pt`.                                                                                                                    |
-| `vehicle_model` | none                                                                           | Model and battery, e.g. `b05-67`, `b10-56`, `c10-82`, `t03-37`, or `custom` with `capacity_kwh`.                                                                                 |
-| `style`         | `mate`                                                                         | `mate`, `clean`, `neon` or `app`.                                                                                                                                                |
-| `image`         | the Mate picture                                                               | `drawing` for the drawn car, or a URL to your own picture.                                                                                                                       |
-| `car_color`     | per model                                                                      | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                         |
-| `colors.accent` | from the style                                                                 | The accent colour, as `#rrggbb`.                                                                                                                                                 |
-| `animations`    | off                                                                            | Animates charging and open doors.                                                                                                                                                |
-| `blocks`        | all but `v2l`                                                                  | The parts to show, in order: `header`, `status`, `car`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                       |
-| `quick_actions` | `lock`, `unlock`, `find_car`, `open_trunk`, `close_windows`, `preheat_battery` | Any of: `lock`, `unlock`, `find_car`, `open_trunk`, `close_trunk`, `open_windows`, `close_windows`, `preheat_battery`, `unlock_charge_cable`, `open_sunshade`, `close_sunshade`. |
-| `trips_count`   | `5`                                                                            | How many recent trips to show.                                                                                                                                                   |
-| `charges_count` | `3`                                                                            | How many charge sessions to show.                                                                                                                                                |
-| `history_days`  | `7`                                                                            | How many days of history trips and charges are read from.                                                                                                                        |
-| `tyre_range`    | `[2.2, 2.9]`                                                                   | Tyre pressures (bar) outside this range are marked.                                                                                                                              |
-| `presets`       | five defaults                                                                  | Climate presets, see below.                                                                                                                                                      |
+| Option          | Default                                                              | What it does                                                                                                                                                                                                                                        |
+| --------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device`        | the first Mate car                                                   | The device id of the car.                                                                                                                                                                                                                           |
+| `name`          | the device name                                                      | The name under the car.                                                                                                                                                                                                                             |
+| `language`      | your profile language                                                | `cs`, `de`, `en`, `es`, `fr`, `hr`, `it`, `nl`, `pl` or `pt`.                                                                                                                                                                                       |
+| `vehicle_model` | none                                                                 | Model and battery, e.g. `b05-67`, `b10-56`, `c10-82`, `t03-37`, or `custom` with `capacity_kwh`.                                                                                                                                                    |
+| `style`         | `mate`                                                               | `mate`, `clean`, `neon` or `app`.                                                                                                                                                                                                                   |
+| `image`         | the Mate picture                                                     | `drawing` for the drawn car, or a URL to your own picture.                                                                                                                                                                                          |
+| `car_color`     | per model                                                            | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                                                                                            |
+| `colors.accent` | from the style                                                       | The accent colour, as `#rrggbb`.                                                                                                                                                                                                                    |
+| `animations`    | off                                                                  | Animates charging and open doors.                                                                                                                                                                                                                   |
+| `blocks`        | all but `v2l`                                                        | The parts to show, in order: `header`, `status`, `car`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                                                                                          |
+| `quick_actions` | `lock`, `find_car`, `open_trunk`, `close_windows`, `preheat_battery` | Any of: `lock` (one button that locks or unlocks; `unlock` in older configs means the same), `find_car`, `open_trunk`, `close_trunk`, `open_windows`, `close_windows`, `preheat_battery`, `unlock_charge_cable`, `open_sunshade`, `close_sunshade`. |
+| `trips_count`   | `5`                                                                  | How many recent trips to show.                                                                                                                                                                                                                      |
+| `charges_count` | `3`                                                                  | How many charge sessions to show.                                                                                                                                                                                                                   |
+| `history_days`  | `7`                                                                  | How many days of history trips and charges are read from.                                                                                                                                                                                           |
+| `tyre_range`    | `[2.2, 2.9]`                                                         | Tyre pressures (bar) outside this range are marked.                                                                                                                                                                                                 |
+| `presets`       | five defaults                                                        | Climate presets, see below.                                                                                                                                                                                                                         |
 
 A climate preset:
 
@@ -129,6 +129,14 @@ time, for example `{ type: windows, open: true, minutes: 2 }`. Older configs may
 position (20 %); Mate does not offer Home Assistant a way to choose another percentage.
 
 Without a `presets` key the card shows the five defaults. `presets: []` shows none.
+
+Add `schedule` to run a preset at a set time, for example
+`schedule: { time: '07:30', days: [mon, tue, wed, thu, fri] }` (no `days`: every day). In the
+editor this is **Schedule** under each preset. The card turns it into a Home Assistant automation
+named "Leapmotor Mate card: <preset>", which runs the preset through the helper script, also when
+no one has the dashboard open. The card writes, changes and removes these automations itself when
+an administrator opens the dashboard or the editor. Use one card per car for schedules: a second
+card for the same car without them would remove them.
 
 ## Presets with a time limit
 
@@ -211,6 +219,15 @@ sequence:
 ## On a phone
 
 ![The card stacked on a narrow screen](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/narrow.png)
+
+For a phone's home screen there is also **Leapmotor Mate Mini Card**: battery with a bar, range,
+whether the car is parked, driving or charging, and the lock button, in one row. Tap the battery
+for its history.
+
+```yaml
+type: custom:leapmotor-mate-mini-card
+# optional: device, name, style (mate, clean, neon, app), language
+```
 
 ## Languages
 

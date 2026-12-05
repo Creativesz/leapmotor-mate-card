@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from 'lit';
-import type { HomeAssistant, Preset, PresetStep } from '../../types';
+import type { HomeAssistant, Preset, PresetStep, Weekday } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
 import {
   MAX_STEP_MINUTES,
@@ -10,6 +10,7 @@ import {
 } from '../../core/commands';
 import { t } from '../../core/i18n';
 import { defaultPresets } from '../../core/presets';
+import { WEEKDAYS, dayName, scheduleText } from '../../core/schedule';
 import { stepName } from '../blocks/presets';
 import type { MoveDetail } from './sortable';
 import './sortable';
@@ -135,9 +136,66 @@ export class LmcPresetsEditor extends LitElement {
       target: 'editor.heat_target',
       minutes: 'editor.duration',
       value: 'editor.value',
+      scheduled: 'editor.scheduled',
+      time: 'editor.time',
     };
     return t(this.hass!, key[f.name] ?? `editor.${f.name}`);
   };
+
+  /** Run at a set time: a switch, then the time and the days as toggle buttons. */
+  private _schedule(p: Preset, i: number) {
+    const hass = this.hass!;
+    const s = p.schedule;
+    const lang = hass.locale?.language ?? hass.language ?? 'en';
+    const days = s?.days ?? [];
+    const toggle = (d: Weekday) => {
+      const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d];
+      this._set(i, { schedule: { ...s!, days: WEEKDAYS.filter((x) => next.includes(x)) } });
+    };
+    return html`<div class="schedule">
+      <div class="section-title">${t(hass, 'editor.schedule')}</div>
+      <ha-form
+        class="schedule-form"
+        .hass=${hass}
+        .data=${{ scheduled: !!s, time: s?.time }}
+        .schema=${[
+          { name: 'scheduled', selector: { boolean: {} } },
+          ...(s ? [{ name: 'time', required: true, selector: { time: {} } }] : []),
+        ]}
+        .computeLabel=${this._label}
+        @value-changed=${(e: CustomEvent<{ value: Data }>) => {
+          e.stopPropagation();
+          const v = e.detail.value;
+          this._set(i, {
+            schedule: v.scheduled
+              ? {
+                  time: String(v.time || s?.time || '07:30').slice(0, 5),
+                  days: s?.days ?? ['mon', 'tue', 'wed', 'thu', 'fri'],
+                }
+              : undefined,
+          });
+        }}
+      ></ha-form>
+      ${
+        s
+          ? html`<div class="chips days" role="group" aria-label=${t(hass, 'editor.days')}>
+                ${WEEKDAYS.map(
+                  (d) =>
+                    html`<button
+                      class="chip day ${days.includes(d) ? 'on' : ''}"
+                      data-day=${d}
+                      aria-pressed=${String(days.includes(d))}
+                      @click=${() => toggle(d)}
+                    >
+                      ${dayName(lang, d)}
+                    </button>`,
+                )}
+              </div>
+              <p class="hint">${scheduleText(hass, p)}. ${t(hass, 'editor.schedule_help')}</p>`
+          : nothing
+      }
+    </div>`;
+  }
 
   private _details(p: Preset, i: number) {
     const schema = [
@@ -378,7 +436,7 @@ export class LmcPresetsEditor extends LitElement {
               </button>`,
           )}
         </div>
-        ${this._plan(p)}
+        ${this._plan(p)} ${this._schedule(p, i)}
         <ha-button
           class="remove"
           variant="danger"
@@ -532,6 +590,21 @@ export class LmcPresetsEditor extends LitElement {
       font: inherit;
       font-size: 0.875em;
       cursor: pointer;
+    }
+    .day {
+      min-width: 44px;
+      justify-content: center;
+      padding: 0 10px;
+    }
+    .day.on {
+      border-color: var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color) 18%, transparent);
+      font-weight: 500;
+    }
+    .schedule .hint {
+      margin: 8px 0 0;
+      font-size: 0.875em;
+      color: var(--secondary-text-color);
     }
     .chip:hover {
       background: var(--secondary-background-color);

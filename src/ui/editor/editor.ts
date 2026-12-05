@@ -5,13 +5,19 @@ import { CAR_COLORS, carColorHex, colorsFor } from '../../core/colors';
 import { resolveVehicle } from '../../core/resolve';
 import { DEFAULT_STYLE, STYLES } from '../../core/styles';
 import { LANGUAGES, t, withLanguage } from '../../core/i18n';
-import { ALL_QUICK_ACTIONS, DEFAULT_QUICK_ACTIONS, ICONS } from '../blocks/quick-actions';
+import {
+  ALL_QUICK_ACTIONS,
+  DEFAULT_QUICK_ACTIONS,
+  ICONS,
+  normalizeActions,
+} from '../blocks/quick-actions';
 import { configBlocks } from '../card';
 import './toggle-list';
 import './blocks-editor';
 import './presets-editor';
 import { presetsOf } from '../../core/presets';
 import { SCRIPT_CONFIG, SCRIPT_ENTITY, ensureScript, needsScript } from '../../core/ha-script';
+import { requestSync } from '../../core/schedule';
 
 /** Shown in the number fields when unset, matching the blocks' own defaults. */
 const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
@@ -206,18 +212,24 @@ export class LeapmotorMateCardEditor extends LitElement {
     hass: { attribute: false },
     _config: { state: true },
     _scriptError: { state: true },
+    _scheduleError: { state: true },
   };
 
   hass?: HomeAssistant;
   private _config?: LmcConfig;
   /** Why setting up the helper script failed, if it did. */
   private _scriptError?: string;
+  /** Why writing the schedule automations failed, if it did. */
+  private _scheduleError?: string;
 
   updated() {
     const hass = this.hass;
-    if (!hass || !this._config || this._scriptError !== undefined) return;
-    if (needsScript(presetsOf(hass, this._config)))
-      void ensureScript(hass).then((e) => (this._scriptError = e));
+    if (!hass || !this._config) return;
+    const presets = presetsOf(hass, this._config);
+    const res = resolveVehicle(hass, this._config);
+    if (res.ok) requestSync(hass, presets, res.entities, (e) => (this._scheduleError = e));
+    if (this._scriptError !== undefined) return;
+    if (needsScript(presets)) void ensureScript(hass).then((e) => (this._scriptError = e));
   }
 
   /** Only when the card could not set up the helper script itself: what to do by hand. */
@@ -351,7 +363,7 @@ export class LeapmotorMateCardEditor extends LitElement {
             class="qa"
             .hass=${hass}
             .items=${ALL_QUICK_ACTIONS.map((id) => ({ id, label: t(hass, `qa.${id}`), icon: ICONS[id] }))}
-            .on=${config.quick_actions ?? DEFAULT_QUICK_ACTIONS}
+            .on=${normalizeActions(config.quick_actions ?? DEFAULT_QUICK_ACTIONS)}
             @lmc-change=${(e: CustomEvent<QuickActionId[]>) =>
               this._patch({ quick_actions: e.detail })}
           ></lmc-toggle-list>`,
@@ -360,6 +372,13 @@ export class LeapmotorMateCardEditor extends LitElement {
         'presets',
         html`<p class="help">${t(hass, 'editor.presets_help')}</p>
           ${this._scriptNotice(hass)}
+          ${
+            this._scheduleError
+              ? html`<p class="script">
+                  ${t(hass, 'editor.schedule_failed', { error: this._scheduleError })}
+                </p>`
+              : nothing
+          }
           <lmc-presets-editor
             .hass=${hass}
             .presets=${presetsOf(hass, config)}

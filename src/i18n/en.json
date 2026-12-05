@@ -58,7 +58,7 @@
   "step.state.done": "Done",
   "step.state.failed": "Failed",
   "step.state.skipped": "Skipped",
-  "qa.lock": "Lock",
+  "qa.lock": "Lock / unlock",
   "qa.unlock": "Unlock",
   "qa.find_car": "Find car",
   "qa.open_trunk": "Open trunk",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Right away",
   "editor.timeline_after": "After {minutes} min",
   "editor.empty_preset": "Empty preset",
-  "editor.no_steps": "No steps yet. Add one with the buttons below."
+  "editor.no_steps": "No steps yet. Add one with the buttons below.",
+  "qa.locked": "Locked",
+  "qa.unlocked": "Not locked",
+  "qa.tap_unlock": "Tap to unlock",
+  "qa.tap_lock": "Tap to lock",
+  "editor.schedule": "Schedule",
+  "editor.scheduled": "Run at a set time",
+  "editor.time": "Time",
+  "editor.days": "Days",
+  "editor.schedule_help": "Home Assistant runs this preset by itself, also when no one has the dashboard open. No days chosen means every day.",
+  "schedule.text": "{days} at {time}",
+  "schedule.every_day": "Every day",
+  "editor.schedule_failed": "The card could not save the schedule in Home Assistant ({error})."
 }

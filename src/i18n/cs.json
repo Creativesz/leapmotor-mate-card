@@ -58,7 +58,7 @@
   "step.state.done": "Hotovo",
   "step.state.failed": "Selhalo",
   "step.state.skipped": "Přeskočeno",
-  "qa.lock": "Zamknout",
+  "qa.lock": "Zamknout / odemknout",
   "qa.unlock": "Odemknout",
   "qa.find_car": "Najít auto",
   "qa.open_trunk": "Otevřít kufr",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Hned",
   "editor.timeline_after": "Po {minutes} min",
   "editor.empty_preset": "Prázdná předvolba",
-  "editor.no_steps": "Zatím žádné kroky. Přidejte krok tlačítky níže."
+  "editor.no_steps": "Zatím žádné kroky. Přidejte krok tlačítky níže.",
+  "qa.locked": "Zamčeno",
+  "qa.unlocked": "Nezamčeno",
+  "qa.tap_unlock": "Klepnutím odemknete",
+  "qa.tap_lock": "Klepnutím zamknete",
+  "editor.schedule": "Plán",
+  "editor.scheduled": "Spouštět v pevný čas",
+  "editor.time": "Čas",
+  "editor.days": "Dny",
+  "editor.schedule_help": "Home Assistant spustí tuto předvolbu sám, i když nikdo nemá panel otevřený. Žádné vybrané dny znamenají každý den.",
+  "schedule.text": "{days} v {time}",
+  "schedule.every_day": "Každý den",
+  "editor.schedule_failed": "Karta nemohla uložit plán do Home Assistant ({error})."
 }

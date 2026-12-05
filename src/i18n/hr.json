@@ -58,7 +58,7 @@
   "step.state.done": "Gotovo",
   "step.state.failed": "Neuspjelo",
   "step.state.skipped": "Preskočeno",
-  "qa.lock": "Zaključaj",
+  "qa.lock": "Zaključaj / otključaj",
   "qa.unlock": "Otključaj",
   "qa.find_car": "Pronađi auto",
   "qa.open_trunk": "Otvori prtljažnik",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Odmah",
   "editor.timeline_after": "Nakon {minutes} min",
   "editor.empty_preset": "Prazan predložak",
-  "editor.no_steps": "Još nema koraka. Dodajte korak gumbima ispod."
+  "editor.no_steps": "Još nema koraka. Dodajte korak gumbima ispod.",
+  "qa.locked": "Zaključano",
+  "qa.unlocked": "Nije zaključano",
+  "qa.tap_unlock": "Dodirnite za otključavanje",
+  "qa.tap_lock": "Dodirnite za zaključavanje",
+  "editor.schedule": "Raspored",
+  "editor.scheduled": "Pokreni u zadano vrijeme",
+  "editor.time": "Vrijeme",
+  "editor.days": "Dani",
+  "editor.schedule_help": "Home Assistant sam pokreće ovaj predložak, i kad nitko nema otvorenu nadzornu ploču. Bez odabranih dana znači svaki dan.",
+  "schedule.text": "{days} u {time}",
+  "schedule.every_day": "Svaki dan",
+  "editor.schedule_failed": "Kartica nije mogla spremiti raspored u Home Assistant ({error})."
 }

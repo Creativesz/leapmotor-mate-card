@@ -150,6 +150,17 @@ describe('value helpers', () => {
     expect(isStale(fresh('901'), ents)).toBe(true);
   });
 
+  it('isStale: parked, no new data is normal; only a day without data warns', () => {
+    const ents = { data_link: `${S}_data_link`, data_age: `${S}_data_age`, state: `${S}_state` };
+    const parked = (age: string, link = 'no_new_data') =>
+      fakeHass({
+        states: { [`${S}_data_link`]: link, [`${S}_data_age`]: age, [`${S}_state`]: 'parked' },
+      });
+    expect(isStale(parked('36000'), ents)).toBe(false);
+    expect(isStale(parked('86401'), ents)).toBe(true);
+    expect(isStale(parked('30', 'unavailable'), ents)).toBe(true);
+  });
+
   it('isStale without a data_link entity uses data_age alone', () => {
     const ents = { data_age: `${S}_data_age` };
     const aged = (age: string) => fakeHass({ states: { [`${S}_data_age`]: age } });

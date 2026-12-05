@@ -58,7 +58,7 @@
   "step.state.done": "Concluído",
   "step.state.failed": "Falhou",
   "step.state.skipped": "Ignorado",
-  "qa.lock": "Trancar",
+  "qa.lock": "Trancar / destrancar",
   "qa.unlock": "Destrancar",
   "qa.find_car": "Encontrar carro",
   "qa.open_trunk": "Abrir bagageira",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "De imediato",
   "editor.timeline_after": "Após {minutes} min",
   "editor.empty_preset": "Predefinição vazia",
-  "editor.no_steps": "Ainda sem passos. Adicione um com os botões abaixo."
+  "editor.no_steps": "Ainda sem passos. Adicione um com os botões abaixo.",
+  "qa.locked": "Trancado",
+  "qa.unlocked": "Não trancado",
+  "qa.tap_unlock": "Toque para destrancar",
+  "qa.tap_lock": "Toque para trancar",
+  "editor.schedule": "Agendamento",
+  "editor.scheduled": "Executar a uma hora fixa",
+  "editor.time": "Hora",
+  "editor.days": "Dias",
+  "editor.schedule_help": "O Home Assistant executa esta predefinição sozinho, mesmo que ninguém tenha o painel aberto. Sem dias escolhidos significa todos os dias.",
+  "schedule.text": "{days} às {time}",
+  "schedule.every_day": "Todos os dias",
+  "editor.schedule_failed": "O cartão não conseguiu guardar o agendamento no Home Assistant ({error})."
 }

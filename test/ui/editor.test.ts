@@ -340,18 +340,17 @@ describe('leapmotor-mate-card-editor', () => {
     expect(root.querySelector('[data-id="find_car"] ha-icon')!.getAttribute('icon')).toBe(
       'mdi:bullhorn',
     );
-    flip(root, 'unlock', false);
+    flip(root, 'find_car', false);
     expect(last().quick_actions).toEqual([
       'lock',
-      'find_car',
       'open_trunk',
       'close_windows',
       'preheat_battery',
     ]);
     el.setConfig(last());
-    // Unlock stays in place while off; dragging find_car to the top makes it the first button.
+    // Find car stays in place while off; dragging open_trunk to the top makes it the first button.
     move(sortable, 2, 0);
-    expect(last().quick_actions!.slice(0, 2)).toEqual(['find_car', 'lock']);
+    expect(last().quick_actions!.slice(0, 2)).toEqual(['open_trunk', 'lock']);
   });
 
   it('starts from the default presets; removing one keeps the rest, removing all keeps none', async () => {
@@ -495,6 +494,29 @@ describe('leapmotor-mate-card-editor', () => {
     expect(plan).toContain('Close windows');
     root.querySelector<HTMLElement>('.remove-step')!.click();
     expect(last().presets![0].steps).toEqual([{ type: 'target_temp', value: 16 }]);
+  });
+
+  it('a schedule: switch on gives weekdays at 07:30, day buttons toggle', async () => {
+    const cfg: LmcConfig = {
+      ...base,
+      presets: [{ id: 'a', name: 'A', steps: [{ type: 'target_temp', value: 20 }] }],
+    };
+    const { el, last } = await mount(cfg);
+    let { root } = await rows(el, 'lmc-presets-editor');
+    const form = root.querySelector('ha-form.schedule-form') as Form;
+    formEvent(form, { ...form.data, scheduled: true });
+    expect(last().presets![0].schedule).toEqual({
+      time: '07:30',
+      days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+    });
+    el.setConfig(last());
+    ({ root } = await rows(el, 'lmc-presets-editor'));
+    root.querySelector<HTMLElement>('.day[data-day="sat"]')!.click();
+    expect(last().presets![0].schedule!.days).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat']);
+    expect(root.querySelector('.schedule .hint')!.textContent).toContain('at 07:30');
+    const sf = root.querySelector('ha-form.schedule-form') as Form;
+    formEvent(sf, { ...sf.data, scheduled: false });
+    expect('schedule' in last().presets![0]).toBe(false);
   });
 
   it('ready-made presets that are gone can be added back', async () => {

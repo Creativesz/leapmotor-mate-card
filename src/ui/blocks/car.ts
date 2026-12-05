@@ -168,7 +168,7 @@ export class LmcCar extends LitElement {
       chips.push({ cls: 'trunk', text: t(hass, 'chip.trunk_open'), id: ents.trunk, warn: true });
     const shade = ents.sunshade ?? ents.sunshade_position;
     if (shade && (this._open('sunshade') || (num(hass, ents.sunshade_position) ?? 0) > 0))
-      chips.push({ cls: 'sunshade', text: t(hass, 'chip.sunshade_open'), id: shade, warn: true });
+      chips.push({ cls: 'sunshade', text: t(hass, 'chip.sunshade_open'), id: shade, warn: false });
     return chips;
   }
 

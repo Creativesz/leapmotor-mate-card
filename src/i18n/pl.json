@@ -58,7 +58,7 @@
   "step.state.done": "Gotowe",
   "step.state.failed": "Niepowodzenie",
   "step.state.skipped": "Pominięto",
-  "qa.lock": "Zablokuj",
+  "qa.lock": "Zablokuj / odblokuj",
   "qa.unlock": "Odblokuj",
   "qa.find_car": "Znajdź auto",
   "qa.open_trunk": "Otwórz bagażnik",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Od razu",
   "editor.timeline_after": "Po {minutes} min",
   "editor.empty_preset": "Puste ustawienie",
-  "editor.no_steps": "Brak kroków. Dodaj krok przyciskami poniżej."
+  "editor.no_steps": "Brak kroków. Dodaj krok przyciskami poniżej.",
+  "qa.locked": "Zablokowany",
+  "qa.unlocked": "Niezablokowany",
+  "qa.tap_unlock": "Dotknij, aby odblokować",
+  "qa.tap_lock": "Dotknij, aby zablokować",
+  "editor.schedule": "Harmonogram",
+  "editor.scheduled": "Uruchamiaj o stałej porze",
+  "editor.time": "Godzina",
+  "editor.days": "Dni",
+  "editor.schedule_help": "Home Assistant sam uruchamia to ustawienie, także gdy nikt nie ma otwartego pulpitu. Brak wybranych dni oznacza codziennie.",
+  "schedule.text": "{days} o {time}",
+  "schedule.every_day": "Codziennie",
+  "editor.schedule_failed": "Karta nie mogła zapisać harmonogramu w Home Assistant ({error})."
 }

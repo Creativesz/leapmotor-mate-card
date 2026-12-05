@@ -58,7 +58,7 @@
   "step.state.done": "Fertig",
   "step.state.failed": "Fehlgeschlagen",
   "step.state.skipped": "Übersprungen",
-  "qa.lock": "Verriegeln",
+  "qa.lock": "Ver- / Entriegeln",
   "qa.unlock": "Entriegeln",
   "qa.find_car": "Fahrzeug finden",
   "qa.open_trunk": "Kofferraum öffnen",
@@ -243,5 +243,17 @@
   "editor.timeline_now": "Sofort",
   "editor.timeline_after": "Nach {minutes} Min.",
   "editor.empty_preset": "Leere Voreinstellung",
-  "editor.no_steps": "Noch keine Schritte. Füge einen mit den Schaltflächen unten hinzu."
+  "editor.no_steps": "Noch keine Schritte. Füge einen mit den Schaltflächen unten hinzu.",
+  "qa.locked": "Verriegelt",
+  "qa.unlocked": "Nicht verriegelt",
+  "qa.tap_unlock": "Tippen zum Entriegeln",
+  "qa.tap_lock": "Tippen zum Verriegeln",
+  "editor.schedule": "Zeitplan",
+  "editor.scheduled": "Zu einer festen Zeit ausführen",
+  "editor.time": "Uhrzeit",
+  "editor.days": "Tage",
+  "editor.schedule_help": "Home Assistant führt diese Voreinstellung selbst aus, auch wenn niemand das Dashboard geöffnet hat. Keine Tage gewählt heißt jeden Tag.",
+  "schedule.text": "{days} um {time}",
+  "schedule.every_day": "Jeden Tag",
+  "editor.schedule_failed": "Die Karte konnte den Zeitplan nicht in Home Assistant speichern ({error})."
 }

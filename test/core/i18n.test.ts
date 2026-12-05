@@ -70,7 +70,7 @@ describe('t', () => {
   it('uses the base language for regional codes', () => {
     expect(t(hassIn('de-AT'), 'status.parked')).toBe('Geparkt');
     expect(t(hassIn('pt-BR'), 'status.parked')).toBe('Estacionado');
-    expect(t(hassIn('fr'), 'qa.lock')).toBe('Verrouiller');
+    expect(t(hassIn('fr'), 'qa.lock')).toBe('Verrouiller / déverrouiller');
   });
 
   it('withLanguage overrides the profile language and returns the same object each time', () => {

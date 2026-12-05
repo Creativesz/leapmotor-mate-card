@@ -7,6 +7,8 @@ export type ResolveResult =
   | { ok: false; reason: 'no_device' | 'multiple_devices' | 'device_not_found' };
 
 const STALE_AFTER_S = 900;
+/** Parked, the car can send nothing for 10+ hours; only a whole day without data is worth a warning. */
+const PARKED_STALE_AFTER_S = 86400;
 
 export function findMateDevices(hass: HomeAssistant): { id: string; name: string }[] {
   const ents = Object.values(hass.entities);
@@ -73,6 +75,12 @@ export function num(hass: HomeAssistant, id?: string): number | null {
 
 export function isStale(hass: HomeAssistant, ents: VehicleEntities): boolean {
   const age = num(hass, ents.data_age);
-  const old = age !== null && age > STALE_AFTER_S;
-  return ents.data_link ? str(hass, ents.data_link) !== 'fresh' || old : old;
+  const link = ents.data_link ? str(hass, ents.data_link) : 'fresh';
+  // Mate itself unreachable.
+  if (link === null) return true;
+  const parked = ents.state ? str(hass, ents.state) === 'parked' : str(hass, ents.gear) === 'P';
+  // While charging the live view needs fresh data, so charging does not count as parked.
+  if (parked && str(hass, ents.charging) !== 'on')
+    return age !== null && age > PARKED_STALE_AFTER_S;
+  return link !== 'fresh' || (age !== null && age > STALE_AFTER_S);
 }

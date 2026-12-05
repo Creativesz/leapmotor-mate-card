@@ -40,6 +40,7 @@ export type PresetStep =
   | ({ type: 'sunshade'; open: boolean } & Timed)
   /** Pause, in minutes (at most 10), before the next step. Older configs; the editor offers durations instead. */
   | { type: 'wait'; value: number };
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export interface Preset {
   id: string;
   name: string;
@@ -47,6 +48,8 @@ export interface Preset {
   color?: string;
   confirm?: boolean;
   steps: PresetStep[];
+  /** Run by Home Assistant at this time ("HH:MM"), on these days (none or all: every day). */
+  schedule?: { time: string; days?: Weekday[] };
 }
 export type QuickActionId =
   | 'lock'

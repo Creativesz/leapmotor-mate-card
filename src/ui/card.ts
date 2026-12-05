@@ -63,6 +63,37 @@ export function configBlocks(blocks: BlockName[] | undefined): BlockName[] {
     : list;
 }
 
+/** The card surface and its colour tokens, shared by the full and the mini card. */
+export const cardSurface = css`
+  ha-card {
+    /* Resolved once here: config colour, then theme, then style default. Blocks inherit. */
+    --lmc-c-accent: var(--lmc-accent, var(--lmc-accent-default));
+    --lmc-c-bg: var(--lmc-bg, var(--lmc-bg-default));
+    --lmc-c-surface: var(--lmc-surface, var(--lmc-surface-default));
+    --lmc-c-text: var(--lmc-text, var(--lmc-text-default));
+    --lmc-c-muted: var(--lmc-text-muted, var(--lmc-text-muted-default));
+    --lmc-c-ok: var(--lmc-ok, var(--lmc-ok-default));
+    --lmc-c-warning: var(--lmc-warning, var(--lmc-warning-default));
+    --lmc-c-alert: var(--lmc-alert, var(--lmc-alert-default));
+    --lmc-c-radius: var(--lmc-radius, var(--lmc-radius-default));
+    --lmc-c-radius-inner: calc(var(--lmc-c-radius) * 0.75);
+    --lmc-line: color-mix(in srgb, var(--lmc-c-text) 12%, transparent);
+    --lmc-surface-2: color-mix(in srgb, var(--lmc-c-text) 6%, transparent);
+    container-type: inline-size;
+    display: block;
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+    background: var(--lmc-c-bg);
+    color: var(--lmc-c-text);
+    border-radius: var(--lmc-c-radius);
+    box-shadow: var(--lmc-glow, var(--lmc-glow-default));
+    font-family: inherit;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+`;
+
 export class LeapmotorMateCard extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -148,97 +179,73 @@ export class LeapmotorMateCard extends LitElement {
     </ha-card>`;
   }
 
-  static styles = css`
-    ha-card {
-      /* Resolved once here: config colour, then theme, then style default. Blocks inherit. */
-      --lmc-c-accent: var(--lmc-accent, var(--lmc-accent-default));
-      --lmc-c-bg: var(--lmc-bg, var(--lmc-bg-default));
-      --lmc-c-surface: var(--lmc-surface, var(--lmc-surface-default));
-      --lmc-c-text: var(--lmc-text, var(--lmc-text-default));
-      --lmc-c-muted: var(--lmc-text-muted, var(--lmc-text-muted-default));
-      --lmc-c-ok: var(--lmc-ok, var(--lmc-ok-default));
-      --lmc-c-warning: var(--lmc-warning, var(--lmc-warning-default));
-      --lmc-c-alert: var(--lmc-alert, var(--lmc-alert-default));
-      --lmc-c-radius: var(--lmc-radius, var(--lmc-radius-default));
-      --lmc-c-radius-inner: calc(var(--lmc-c-radius) * 0.75);
-      --lmc-line: color-mix(in srgb, var(--lmc-c-text) 12%, transparent);
-      --lmc-surface-2: color-mix(in srgb, var(--lmc-c-text) 6%, transparent);
-      container-type: inline-size;
-      display: block;
-      position: relative;
-      overflow: hidden;
-      padding: 0;
-      background: var(--lmc-c-bg);
-      color: var(--lmc-c-text);
-      border-radius: var(--lmc-c-radius);
-      box-shadow: var(--lmc-glow, var(--lmc-glow-default));
-      font-family: inherit;
-      line-height: 1.4;
-      font-variant-numeric: tabular-nums;
-    }
-    .message {
-      padding: 8px 4px;
-    }
-    /* Narrow (the usual masonry column): panels stacked. */
-    .panels,
-    .side {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-    }
-    .panels {
-      padding: 12px;
-    }
-    .side {
-      align-content: start;
-    }
-    .panel {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      min-width: 0;
-      padding: 20px;
-      border: 1px solid var(--lmc-line);
-      border-radius: var(--lmc-c-radius-inner);
-      background: var(--lmc-c-surface);
-    }
-    @container (max-width: 399px) {
+  static styles = [
+    cardSurface,
+    css`
+      .message {
+        padding: 8px 4px;
+      }
+      /* Narrow (the usual masonry column): panels stacked. */
       .panels,
       .side {
-        gap: 8px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
       }
       .panels {
-        padding: 8px;
-      }
-      .panel {
-        padding: 16px;
-      }
-    }
-    /* Medium: battery and car side by side, the rest full width below. */
-    @container (min-width: 560px) {
-      .panels {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .side,
-      .panels > :nth-child(3):last-child {
-        grid-column: 1 / -1;
-      }
-    }
-    /* Wide: three columns; history and location share the third. */
-    @container (min-width: 900px) {
-      .panels {
-        grid-template-columns: none;
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-      }
-      .side,
-      .panels > :nth-child(3):last-child {
-        grid-column: auto;
+        padding: 12px;
       }
       .side {
-        grid-template-rows: 1fr;
-        grid-auto-rows: auto;
+        align-content: start;
       }
-    }
-  `;
+      .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        min-width: 0;
+        padding: 20px;
+        border: 1px solid var(--lmc-line);
+        border-radius: var(--lmc-c-radius-inner);
+        background: var(--lmc-c-surface);
+      }
+      @container (max-width: 399px) {
+        .panels,
+        .side {
+          gap: 8px;
+        }
+        .panels {
+          padding: 8px;
+        }
+        .panel {
+          padding: 16px;
+        }
+      }
+      /* Medium: battery and car side by side, the rest full width below. */
+      @container (min-width: 560px) {
+        .panels {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .side,
+        .panels > :nth-child(3):last-child {
+          grid-column: 1 / -1;
+        }
+      }
+      /* Wide: three columns; history and location share the third. */
+      @container (min-width: 900px) {
+        .panels {
+          grid-template-columns: none;
+          grid-auto-flow: column;
+          grid-auto-columns: minmax(0, 1fr);
+        }
+        .side,
+        .panels > :nth-child(3):last-child {
+          grid-column: auto;
+        }
+        .side {
+          grid-template-rows: 1fr;
+          grid-auto-rows: auto;
+        }
+      }
+    `,
+  ];
 }

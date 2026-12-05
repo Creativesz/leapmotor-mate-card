@@ -54,7 +54,7 @@ describe('lmc-quick-actions', () => {
     el.addEventListener('lmc-confirm', (e) => {
       resolve = (e as CustomEvent<ConfirmDetail>).detail.resolve;
     });
-    button(el, 'unlock')!.click();
+    button(el, 'lock')!.click();
     await flush();
     expect(resolve).toBeDefined();
     expect(hass.callService).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe('lmc-quick-actions', () => {
     const hass = fakeHass();
     const el = await mount('lmc-quick-actions', hass);
     const asked = answerConfirm(el, false);
-    button(el, 'unlock')!.click();
+    button(el, 'lock')!.click();
     await vi.waitFor(() => expect(asked).toHaveBeenCalledWith('Unlock the car?'));
     await flush();
     expect(hass.callService).not.toHaveBeenCalled();
@@ -81,8 +81,8 @@ describe('lmc-quick-actions', () => {
     const el = await mount('lmc-quick-actions', fakeHass());
     const asked = vi.fn();
     el.addEventListener('lmc-confirm', asked);
-    button(el, 'unlock')!.click();
-    button(el, 'unlock')!.click();
+    button(el, 'lock')!.click();
+    button(el, 'lock')!.click();
     await flush();
     expect(asked).toHaveBeenCalledTimes(1);
   });
@@ -108,7 +108,9 @@ describe('lmc-quick-actions', () => {
     expect(line(el)).toBe('Ready for a new command');
     button(el, 'lock')!.click();
     await vi.waitFor(() => expect(line(el)).toBe('Sending…'));
-    expect(button(el, 'lock')!.getAttribute('aria-label')).toBe('Lock: Sending…');
+    expect(button(el, 'lock')!.getAttribute('aria-label')).toBe(
+      'Not locked. Tap to lock: Sending…',
+    );
     hass.states[`lock.${P}_door_lock`].state = 'locked';
     await vi.waitFor(() => expect(line(el)).toBe('Sent'), { timeout: 2000 });
   });
@@ -121,18 +123,22 @@ describe('lmc-quick-actions', () => {
     await vi.waitFor(() => expect(line(el)).toBe('Failed'));
   });
 
-  it('the lock button matching the car is lit', async () => {
+  it('one lock button: green when locked, orange and plain "Not locked" when not', async () => {
     const el = await mount('lmc-quick-actions', fakeHass());
-    expect(button(el, 'lock')!.classList.contains('on')).toBe(true);
-    expect(button(el, 'lock')!.getAttribute('aria-pressed')).toBe('true');
-    expect(button(el, 'unlock')!.classList.contains('on')).toBe(false);
+    expect(root(el).querySelectorAll('button.action.lock')).toHaveLength(1);
+    expect(button(el, 'unlock')).toBeNull();
+    expect(button(el, 'lock')!.classList.contains('locked')).toBe(true);
+    expect(button(el, 'lock')!.textContent).toContain('Locked');
     document.body.innerHTML = '';
     const open = await mount(
       'lmc-quick-actions',
       fakeHass({ states: { [`lock.${P}_door_lock`]: 'unlocked' } }),
+      { quick_actions: ['unlock', 'lock', 'find_car'] },
     );
-    expect(button(open, 'unlock')!.classList.contains('on')).toBe(true);
-    expect(button(open, 'lock')!.classList.contains('on')).toBe(false);
+    expect(root(open).querySelectorAll('button.action.lock')).toHaveLength(1);
+    expect(button(open, 'lock')!.classList.contains('unlocked')).toBe(true);
+    expect(button(open, 'lock')!.textContent).toContain('Not locked');
+    expect(button(open, 'lock')!.getAttribute('aria-label')).toBe('Not locked. Tap to lock');
   });
 
   it('Dutch ready line', async () => {
@@ -154,7 +160,7 @@ describe('lmc-quick-actions', () => {
   it('renders the default actions as labelled buttons', async () => {
     const el = await mount('lmc-quick-actions', fakeHass());
     const buttons = root(el).querySelectorAll('button.action');
-    expect(buttons).toHaveLength(6);
+    expect(buttons).toHaveLength(5);
     for (const b of buttons) expect(b.getAttribute('aria-label')).toBeTruthy();
   });
 });

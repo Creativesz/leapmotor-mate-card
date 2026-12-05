@@ -1,6 +1,6 @@
 {
   "name": "leapmotor-mate-card",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Home Assistant Lovelace card for Leapmotor vehicles",
   "type": "module",
   "license": "MIT",
