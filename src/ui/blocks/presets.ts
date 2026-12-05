@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig, Preset, PresetStep, StepState } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
-import { runSteps } from '../../core/commands';
+import { runSteps, timeline, undoOf } from '../../core/commands';
 import { ensureScript, needsScript, scriptRunner } from '../../core/ha-script';
 import { t } from '../../core/i18n';
 import { presetsOf } from '../../core/presets';
@@ -17,7 +17,15 @@ const ICON: Record<StepState, string> = {
   handed: '⏱',
 };
 
-function stepName(hass: HomeAssistant, step: PresetStep): string {
+/** A step as one line, with how long it stays on when it has a duration. */
+export function stepName(hass: HomeAssistant, step: PresetStep): string {
+  const name = baseName(hass, step);
+  return 'minutes' in step && step.minutes && undoOf(step)
+    ? t(hass, 'step.for', { step: name, minutes: numText(hass, step.minutes, 0) })
+    : name;
+}
+
+function baseName(hass: HomeAssistant, step: PresetStep): string {
   const onOff = (on: boolean) => t(hass, on ? 'step.on' : 'step.off');
   switch (step.type) {
     case 'target_temp':
@@ -48,6 +56,8 @@ interface Run {
   states: StepState[];
   error?: { index: number; message: string };
   unavailable?: boolean;
+  /** Home Assistant took over the later steps. */
+  ok?: boolean;
 }
 
 export class LmcPresets extends LitElement {
@@ -112,11 +122,33 @@ export class LmcPresets extends LitElement {
       if (ok && last.every((s) => s === 'skipped')) {
         this._run = { preset, states: last, unavailable: true };
       } else if (ok) {
+        this._run = { preset, states: last, ok };
         this._closeTimer = setTimeout(() => (this._run = undefined), 5000);
       }
     } finally {
       this._busy = false;
     }
+  }
+
+  /** The ends of timed steps, which Home Assistant sends later: "After 2 min: Close windows". */
+  private _ends(hass: HomeAssistant, run: Run) {
+    const state: StepState = run.ok ? 'handed' : run.error ? 'skipped' : 'pending';
+    return timeline(run.preset.steps, this.ents!)
+      .later.filter((l) => l.step !== run.preset.steps[l.index])
+      .map(
+        (l) =>
+          html`<li class="step ${state}">
+            <span class="icon" role="img" aria-label=${t(hass, `step.state.${state}`)}
+              >${ICON[state]}</span
+            >
+            <span
+              >${t(hass, 'presets.later', {
+                minutes: numText(hass, l.at, 0),
+                step: stepName(hass, l.step),
+              })}</span
+            >
+          </li>`,
+      );
   }
 
   render() {
@@ -156,6 +188,7 @@ export class LmcPresets extends LitElement {
                   }
                 </li>`;
               })}
+              ${this._ends(hass, run)}
               ${
                 run.unavailable
                   ? html`<li class="message">${t(hass, 'presets.unavailable')}</li>`

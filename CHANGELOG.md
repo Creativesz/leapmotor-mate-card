@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5.0
+
+- Give a step a time limit, in the same row: "Driver seat heating on for 10 minutes", "Open
+  windows for 2 minutes". Home Assistant switches it off or closes it again afterwards, also when
+  the dashboard is closed. No more separate open, wait and close steps; **Hot car** now uses this.
+- The climate presets editor is easier to read: every step is one block with its icon, its
+  settings side by side and a cross to remove it. Add a step with one tap on its button, and see
+  under **What happens** what runs right away and what runs after how many minutes.
+- Removed one of the ready-made presets, such as **All off**? Add it back under **Add preset**.
+- A wait step from an older config keeps working.
+
 ## v0.4.0
 
 - Two new climate presets: **All off** turns the climate and all heating off in one tap, and

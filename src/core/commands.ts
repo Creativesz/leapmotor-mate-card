@@ -71,7 +71,59 @@ export function quickActionCall(id: QuickActionId, ents: VehicleEntities): Servi
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Where the steps after a wait go: Home Assistant, through scriptRunner. */
+/** The longest a step can stay on before Home Assistant switches it off again. */
+export const MAX_STEP_MINUTES = 30;
+
+/** The step that ends a timed one: heating off, windows closed, climate off. Null if it has no end. */
+export function undoOf(step: PresetStep): PresetStep | null {
+  switch (step.type) {
+    case 'heat':
+      return step.on ? { type: 'heat', target: step.target, on: false } : null;
+    case 'recirculation':
+      return step.on ? { type: 'recirculation', on: false } : null;
+    case 'windows':
+    case 'sunshade':
+      return step.open ? { type: step.type, open: false } : null;
+    case 'ac_mode':
+      return step.mode === 'off' ? null : { type: 'ac_mode', mode: 'off' };
+    default:
+      return null;
+  }
+}
+
+/** A step for later: the preset's own step after a wait, or the end of a timed step. */
+export interface Later {
+  at: number;
+  step: PresetStep;
+  /** The preset step it belongs to. */
+  index: number;
+}
+
+/**
+ * When each step runs, in minutes from the tap: steps before any wait run now (`now[i]`), the
+ * rest and the ends of timed steps run later, in time order. Steps the car lacks drop out.
+ */
+export function timeline(steps: PresetStep[], ents: VehicleEntities) {
+  const now: boolean[] = [];
+  const later: Later[] = [];
+  let t = 0;
+  steps.forEach((step, index) => {
+    now.push(false);
+    if (step.type === 'wait')
+      return void (t += Math.min(Math.max(step.value, 0), MAX_WAIT_MINUTES));
+    if (!stepToCall(step, ents)) return;
+    if (t === 0) now[index] = true;
+    else later.push({ at: t, step, index });
+    const undo = undoOf(step);
+    const minutes = 'minutes' in step ? step.minutes : undefined;
+    if (undo && minutes && stepToCall(undo, ents))
+      later.push({ at: t + Math.min(minutes, MAX_STEP_MINUTES), step: undo, index });
+  });
+  later.sort((a, b) => a.at - b.at);
+  return { now, later };
+}
+
+/** Where the later steps go: Home Assistant, through scriptRunner. */
 export interface HandOff {
   run: (variables: Record<string, unknown>) => Promise<unknown>;
   name: string;
@@ -79,31 +131,34 @@ export interface HandOff {
   failed: (step: PresetStep) => string;
 }
 
-/** The steps from a wait onward, as the helper script gets them. Steps the car lacks drop out. */
-export function scriptSteps(steps: PresetStep[], ents: VehicleEntities, handOff: HandOff) {
-  return steps.flatMap((step): ScriptStep[] => {
-    if (step.type === 'wait')
-      return [{ wait: Math.min(Math.max(step.value, 0), MAX_WAIT_MINUTES) }];
-    const c = stepToCall(step, ents);
-    if (!c) return [];
+/** The later steps as the helper script gets them: waits (10 min at most each) and actions. */
+export function scriptSteps(later: Later[], ents: VehicleEntities, handOff: HandOff) {
+  const out: ScriptStep[] = [];
+  let t = 0;
+  for (const { at, step } of later) {
+    // The script caps each wait at 10 minutes, so longer gaps go in several.
+    for (let gap = at - t; gap > 0; gap -= MAX_WAIT_MINUTES)
+      out.push({ wait: Math.min(gap, MAX_WAIT_MINUTES) });
+    t = at;
+    const c = stepToCall(step, ents)!;
     const check = confirmOf(step, ents);
-    return [
-      {
-        action: `${c.domain}.${c.service}`,
-        target: c.target,
-        data: c.data ?? {},
-        ...(check && {
-          check: { entity_id: check[0], state: check[1], failed: handOff.failed(step) },
-        }),
-      },
-    ];
-  });
+    out.push({
+      action: `${c.domain}.${c.service}`,
+      target: c.target,
+      data: c.data ?? {},
+      ...(check && {
+        check: { entity_id: check[0], state: check[1], failed: handOff.failed(step) },
+      }),
+    });
+  }
+  return out;
 }
 
 /**
- * Runs the steps one by one. At the first wait that has something after it, the rest goes to the
- * helper script, so Home Assistant itself waits and finishes it (closing windows) even when the
- * dashboard is closed. If Home Assistant cannot take over, such a preset sends nothing at all.
+ * Runs the steps that happen now one by one, then hands the later ones (after a wait, and the
+ * ends of timed steps) to Home Assistant, which waits and sends them even when the dashboard is
+ * closed. If Home Assistant cannot take over, a preset with later steps sends nothing at all.
+ * States: one per preset step; a step that only runs later shows 'handed' once that is arranged.
  */
 export async function runSteps(
   hass: HomeAssistant,
@@ -121,45 +176,37 @@ export async function runSteps(
   const delayMs = opts.delayMs ?? 1500;
   const checkMs = opts.checkMs ?? CHECK_MS;
   const getHass = opts.getHass ?? (() => hass);
-  const calls = steps.map((s) => stepToCall(s, ents));
-  // A wait only matters when a step after it can run.
-  const runs = steps.map((s, i) =>
-    s.type === 'wait' ? calls.slice(i + 1).some(Boolean) : calls[i] !== null,
+  const { now, later } = timeline(steps, ents);
+  const laterOnly = new Set(later.filter((l) => !now[l.index]).map((l) => l.index));
+  // A wait (older configs) shows as handed when something runs after it.
+  const states: StepState[] = steps.map((s, i) =>
+    now[i] || laterOnly.has(i) || (s.type === 'wait' && [...laterOnly].some((j) => j > i))
+      ? 'pending'
+      : 'skipped',
   );
-  const states: StepState[] = runs.map((r) => (r ? 'pending' : 'skipped'));
   const fail = (index: number, message: string) => {
     states[index] = 'failed';
-    for (let j = index + 1; j < states.length; j++) states[j] = 'skipped';
+    for (let j = 0; j < states.length; j++) if (states[j] === 'pending') states[j] = 'skipped';
     onUpdate([...states], { index, message });
     return false;
   };
-  const split = steps.findIndex((s, i) => s.type === 'wait' && runs[i]);
-  if (split >= 0 && !opts.handOff) {
+  if (later.length && !opts.handOff) {
     states.fill('skipped');
-    onUpdate([...states], { index: split, message: t(hass, 'step.needs_script') });
+    onUpdate([...states], { index: later[0].index, message: t(hass, 'step.needs_script') });
     return false;
   }
   onUpdate([...states]);
   let first = true;
-  for (const [i, c] of calls.entries()) {
-    if (!runs[i]) continue;
+  for (const [i, step] of steps.entries()) {
+    if (!now[i]) continue;
     if (!first) await sleep(delayMs);
     first = false;
     states[i] = 'running';
     onUpdate([...states]);
+    const c = stepToCall(step, ents)!;
     try {
-      if (i === split) {
-        const handOff = opts.handOff!;
-        await handOff.run({
-          name: handOff.name,
-          steps: scriptSteps(steps.slice(i), ents, handOff),
-        });
-        for (let j = i; j < states.length; j++) if (runs[j]) states[j] = 'handed';
-        onUpdate([...states]);
-        return true;
-      }
-      await hass.callService(c!.domain, c!.service, c!.data, c!.target);
-      const check = confirmOf(steps[i], ents);
+      await hass.callService(c.domain, c.service, c.data, c.target);
+      const check = confirmOf(step, ents);
       if (check && !(await waitForState(getHass, check[0], check[1], checkMs)))
         return fail(i, t(hass, 'step.not_confirmed', { seconds: checkMs / 1000 }));
     } catch (e) {
@@ -168,6 +215,15 @@ export async function runSteps(
     states[i] = 'done';
     onUpdate([...states]);
   }
+  if (!later.length) return true;
+  const handOff = opts.handOff!;
+  try {
+    await handOff.run({ name: handOff.name, steps: scriptSteps(later, ents, handOff) });
+  } catch (e) {
+    return fail(later[0].index, errorText(e));
+  }
+  for (const [i, s] of states.entries()) if (s === 'pending') states[i] = 'handed';
+  onUpdate([...states]);
   return true;
 }
 

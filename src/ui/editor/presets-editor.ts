@@ -1,8 +1,16 @@
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, Preset, PresetStep } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
-import { MAX_WAIT_MINUTES, stepToCall } from '../../core/commands';
+import {
+  MAX_STEP_MINUTES,
+  MAX_WAIT_MINUTES,
+  stepToCall,
+  timeline,
+  undoOf,
+} from '../../core/commands';
 import { t } from '../../core/i18n';
+import { defaultPresets } from '../../core/presets';
+import { stepName } from '../blocks/presets';
 import type { MoveDetail } from './sortable';
 import './sortable';
 
@@ -25,15 +33,34 @@ const HEAT_TARGETS: HeatTarget[] = ['driver_seat', 'passenger_seat', 'steering',
 const DEFAULT_STEP: Record<StepType, PresetStep> = {
   target_temp: { type: 'target_temp', value: 21 },
   fan_level: { type: 'fan_level', value: 3 },
-  recirculation: { type: 'recirculation', on: true },
   ac_mode: { type: 'ac_mode', mode: 'auto' },
   heat: { type: 'heat', target: 'driver_seat', on: true },
-  preheat_battery: { type: 'preheat_battery' },
   windows: { type: 'windows', open: true },
   sunshade: { type: 'sunshade', open: true },
+  recirculation: { type: 'recirculation', on: true },
+  preheat_battery: { type: 'preheat_battery' },
   wait: { type: 'wait', value: 2 },
 };
-const STEP_TYPES = Object.keys(DEFAULT_STEP) as StepType[];
+/** What the "add" buttons offer; a wait is only kept for older configs (durations replace it). */
+const ADDABLE = (Object.keys(DEFAULT_STEP) as StepType[]).filter((type) => type !== 'wait');
+const ICON: Record<StepType, string> = {
+  target_temp: 'mdi:thermometer',
+  fan_level: 'mdi:fan',
+  ac_mode: 'mdi:air-conditioner',
+  heat: 'mdi:car-seat-heater',
+  windows: 'mdi:window-open-variant',
+  sunshade: 'mdi:window-shutter',
+  recirculation: 'mdi:autorenew',
+  preheat_battery: 'mdi:battery-arrow-up',
+  wait: 'mdi:timer-sand',
+};
+const HEAT_ICON: Record<HeatTarget, string> = {
+  driver_seat: 'mdi:car-seat-heater',
+  passenger_seat: 'mdi:car-seat-heater',
+  steering: 'mdi:steering',
+  mirror: 'mdi:mirror-rectangle',
+};
+const DURATIONS = [1, 2, 3, 5, 10, 15, 20, 30];
 /** New presets take the next colour, so each starts with its own dot. */
 const PALETTE = ['#f59e0b', '#38bdf8', '#22c55e', '#f43f5e', '#a78bfa', '#14b8a6'];
 
@@ -53,7 +80,14 @@ function toRgb(hex?: string): Rgb | undefined {
 let counter = 0;
 const newId = () => `p${Date.now().toString(36)}${counter++}`;
 
-/** Presets as expandable rows (drag to reorder); each has its details and its steps. */
+/** Every entity "exists" when no car resolves, so the editor then offers and lists everything. */
+const ANY_CAR = new Proxy({}, { get: (_, key) => `x.${String(key)}` }) as VehicleEntities;
+
+/**
+ * Presets as expandable rows (drag to reorder). Inside: name, icon, colour; each step as a compact
+ * block with its settings and, where it can be switched off again, how long it stays on; then a
+ * short "what happens" timeline and buttons to add steps.
+ */
 export class LmcPresetsEditor extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -69,8 +103,11 @@ export class LmcPresetsEditor extends LitElement {
   /** The preset whose panel is open (a new preset opens). */
   private _open?: string;
 
-  private _ok = (step: PresetStep) =>
-    !this.ents || step.type === 'wait' || stepToCall(step, this.ents) !== null;
+  private get _ents() {
+    return this.ents ?? ANY_CAR;
+  }
+
+  private _ok = (step: PresetStep) => step.type === 'wait' || stepToCall(step, this._ents) !== null;
 
   private _fire(presets: Preset[]) {
     this.dispatchEvent(new CustomEvent('lmc-change', { detail: presets }));
@@ -87,19 +124,19 @@ export class LmcPresetsEditor extends LitElement {
   }
 
   private _label = (f: { name: string }) => {
-    const hass = this.hass!;
     const key: Record<string, string> = {
       name: 'editor.preset_name',
       icon: 'editor.preset_icon',
       color: 'editor.preset_color',
       confirm: 'editor.preset_confirm',
-      type: 'editor.step_type',
-      on: 'editor.step_on',
-      open: 'editor.step_open',
+      on: 'editor.on_off',
+      open: 'editor.open_close',
       mode: 'editor.step.ac_mode',
-      target: 'editor.step.heat',
+      target: 'editor.heat_target',
+      minutes: 'editor.duration',
+      value: 'editor.value',
     };
-    return t(hass, key[f.name] ?? `editor.step.${f.name}`);
+    return t(this.hass!, key[f.name] ?? `editor.${f.name}`);
   };
 
   private _details(p: Preset, i: number) {
@@ -112,8 +149,14 @@ export class LmcPresetsEditor extends LitElement {
           { name: 'icon', selector: { icon: {} } },
         ],
       },
-      { name: 'color', selector: { color_rgb: {} } },
-      { name: 'confirm', selector: { boolean: {} } },
+      {
+        type: 'grid',
+        name: '',
+        schema: [
+          { name: 'color', selector: { color_rgb: {} } },
+          { name: 'confirm', selector: { boolean: {} } },
+        ],
+      },
     ];
     const data = { name: p.name, icon: p.icon, color: toRgb(p.color), confirm: p.confirm ?? false };
     return html`<ha-form
@@ -135,120 +178,168 @@ export class LmcPresetsEditor extends LitElement {
     ></ha-form>`;
   }
 
-  /** The form fields a step type shows, with the options the car supports. */
-  private _stepSchema(step: PresetStep) {
+  /** The settings of one step, side by side; booleans as two named choices. */
+  private _fields(step: PresetStep): object[] {
     const hass = this.hass!;
-    const option = (value: string, label: string) => ({ value, label });
-    const fields: object[] = [
-      {
-        name: 'type',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: STEP_TYPES.filter((type) => samples(type).some(this._ok)).map((type) =>
-              option(type, t(hass, `editor.step.${type}`)),
-            ),
-          },
-        },
+    const select = (name: string, options: [string, string][]) => ({
+      name,
+      selector: {
+        select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) },
       },
-    ];
+    });
+    const number = (min: number, max: number, stepSize: number, unit?: string) => ({
+      name: 'value',
+      selector: {
+        number: { min, max, step: stepSize, mode: 'box', unit_of_measurement: unit },
+      },
+    });
+    const onOff = select('on', [
+      ['on', t(hass, 'editor.step_on')],
+      ['off', t(hass, 'editor.step_off')],
+    ]);
+    const fields: object[] = [];
     switch (step.type) {
       case 'target_temp':
-        fields.push({
-          name: 'target_temp',
-          selector: {
-            number: { min: 16, max: 30, step: 0.5, mode: 'slider', unit_of_measurement: '°C' },
-          },
-        });
+        fields.push(number(16, 30, 0.5, '°C'));
         break;
       case 'fan_level':
-        fields.push({
-          name: 'fan_level',
-          selector: { number: { min: 1, max: 7, step: 1, mode: 'slider' } },
-        });
-        break;
-      case 'ac_mode':
-        fields.push({
-          name: 'mode',
-          selector: {
-            select: {
-              mode: 'dropdown',
-              options: AC_MODES.filter((mode) => this._ok({ type: 'ac_mode', mode })).map((m) =>
-                option(m, t(hass, `step.ac_mode.${m}`)),
-              ),
-            },
-          },
-        });
+        fields.push(number(1, 7, 1));
         break;
       case 'wait':
-        fields.push({
-          name: 'wait',
-          selector: {
-            number: {
-              min: 0.5,
-              max: MAX_WAIT_MINUTES,
-              step: 0.5,
-              mode: 'slider',
-              unit_of_measurement: 'min',
-            },
-          },
-        });
+        fields.push(number(0.5, MAX_WAIT_MINUTES, 0.5, 'min'));
+        break;
+      case 'ac_mode':
+        fields.push(
+          select(
+            'mode',
+            AC_MODES.filter((mode) => this._ok({ type: 'ac_mode', mode })).map((m) => [
+              m,
+              t(hass, `step.ac_mode.${m}`),
+            ]),
+          ),
+        );
         break;
       case 'heat':
-        fields.push({
-          name: 'target',
-          selector: {
-            select: {
-              mode: 'dropdown',
-              options: HEAT_TARGETS.filter((target) =>
-                this._ok({ type: 'heat', target, on: true }),
-              ).map((x) => option(x, t(hass, `editor.heat.${x}`))),
-            },
-          },
-        });
+        fields.push(
+          select(
+            'target',
+            HEAT_TARGETS.filter((target) => this._ok({ type: 'heat', target, on: true })).map(
+              (x) => [x, t(hass, `editor.heat.${x}`)],
+            ),
+          ),
+          onOff,
+        );
+        break;
+      case 'recirculation':
+        fields.push(onOff);
+        break;
+      case 'windows':
+      case 'sunshade':
+        fields.push(
+          select('open', [
+            ['open', t(hass, 'editor.step_open')],
+            ['close', t(hass, 'editor.step_close')],
+          ]),
+        );
         break;
     }
-    if (step.type === 'heat' || step.type === 'recirculation')
-      fields.push({ name: 'on', selector: { boolean: {} } });
-    if (step.type === 'windows' || step.type === 'sunshade')
-      fields.push({ name: 'open', selector: { boolean: {} } });
+    const undo = undoOf(step);
+    if (undo && stepToCall(undo, this._ents)) {
+      const now = 'minutes' in step ? step.minutes : undefined;
+      const list = [...new Set([...DURATIONS, ...(now ? [now] : [])])].sort((a, b) => a - b);
+      fields.push(
+        select('minutes', [
+          ['', t(hass, 'editor.duration_none')],
+          ...list.map((n): [string, string] => [String(n), t(hass, 'editor.minutes', { n })]),
+        ]),
+      );
+    }
     return fields;
+  }
+
+  /** The step as form data: booleans as 'on'/'open' strings, minutes as a string ('' = none). */
+  private _data(step: PresetStep): Data {
+    const d: Data = { ...step };
+    if ('on' in step) d.on = step.on ? 'on' : 'off';
+    if ('open' in step) d.open = step.open ? 'open' : 'close';
+    d.minutes = 'minutes' in step && step.minutes ? String(step.minutes) : '';
+    return d;
+  }
+
+  private _fromData(step: PresetStep, v: Data): PresetStep {
+    const next: Data = { ...step, ...v };
+    if ('on' in step) next.on = v.on === 'on';
+    if ('open' in step) next.open = v.open === 'open';
+    const minutes = Number(v.minutes);
+    if (minutes > 0) next.minutes = Math.min(minutes, MAX_STEP_MINUTES);
+    else delete next.minutes;
+    // Off or closed has nothing to switch off later.
+    if (!undoOf(next as unknown as PresetStep)) delete next.minutes;
+    return next as unknown as PresetStep;
   }
 
   private _step(i: number, s: number, step: PresetStep) {
     const hass = this.hass!;
-    const data: Data = { ...step };
-    if ('value' in step) data[step.type] = step.value;
-    return html`<div class="step">
-      <ha-form
-        .hass=${hass}
-        .data=${data}
-        .schema=${this._stepSchema(step)}
-        .computeLabel=${this._label}
-        @value-changed=${(e: CustomEvent<{ value: Data }>) => {
-          e.stopPropagation();
-          const v = e.detail.value;
-          const type = v.type as StepType;
-          if (type !== step.type) return this._setStep(i, s, DEFAULT_STEP[type]);
-          const next: Data = { ...step, ...v };
-          delete next[type];
-          if ('value' in step) next.value = v[type];
-          this._setStep(i, s, next as unknown as PresetStep);
-        }}
-      ></ha-form>
-      <ha-icon-button
-        class="remove-step"
-        .label=${t(hass, 'editor.remove')}
-        @click=${() => this._set(i, { steps: this.presets[i].steps.filter((_, k) => k !== s) })}
-      >
-        <ha-icon icon="mdi:close"></ha-icon>
-      </ha-icon-button>
+    const fields = this._fields(step);
+    const icon = step.type === 'heat' ? HEAT_ICON[step.target] : ICON[step.type];
+    return html`<div class="step ${this._ok(step) ? '' : 'missing'}">
+      <div class="step-head">
+        <ha-icon icon=${icon}></ha-icon>
+        <span class="step-name">${t(hass, `editor.step.${step.type}`)}</span>
+        ${
+          this._ok(step)
+            ? nothing
+            : html`<span class="note">${t(hass, 'presets.unavailable')}</span>`
+        }
+        <ha-icon-button
+          class="remove-step"
+          .label=${t(hass, 'editor.remove')}
+          @click=${() => this._set(i, { steps: this.presets[i].steps.filter((_, k) => k !== s) })}
+        >
+          <ha-icon icon="mdi:close"></ha-icon>
+        </ha-icon-button>
+      </div>
+      ${
+        fields.length
+          ? html`<ha-form
+              .hass=${hass}
+              .data=${this._data(step)}
+              .schema=${[{ type: 'grid', name: '', column_min_width: '100px', schema: fields }]}
+              .computeLabel=${this._label}
+              @value-changed=${(e: CustomEvent<{ value: Data }>) => {
+                e.stopPropagation();
+                this._setStep(i, s, this._fromData(step, e.detail.value));
+              }}
+            ></ha-form>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  /** "Now: …" and "After 2 min: …", so the order in time is plain to see. */
+  private _plan(p: Preset) {
+    const hass = this.hass!;
+    const { now, later } = timeline(p.steps, this._ents);
+    const first = p.steps.filter((_, i) => now[i]).map((step) => stepName(hass, step));
+    const groups = new Map<number, string[]>();
+    for (const l of later) groups.set(l.at, [...(groups.get(l.at) ?? []), stepName(hass, l.step)]);
+    if (!first.length && !groups.size) return nothing;
+    const row = (when: string, names: string[]) =>
+      html`<li><span class="when">${when}</span><span>${names.join(', ')}</span></li>`;
+    return html`<div class="plan">
+      <div class="plan-title">${t(hass, 'editor.timeline_title')}</div>
+      <ul>
+        ${first.length ? row(t(hass, 'editor.timeline_now'), first) : nothing}
+        ${[...groups].map(([at, names]) =>
+          row(t(hass, 'editor.timeline_after', { minutes: String(at) }), names),
+        )}
+      </ul>
     </div>`;
   }
 
   private _preset(p: Preset, i: number) {
     const hass = this.hass!;
-    const firstOk = STEP_TYPES.find((type) => samples(type).some(this._ok)) ?? 'target_temp';
+    const addable = ADDABLE.filter((type) => samples(type).some(this._ok));
     return html`<ha-expansion-panel
       outlined
       class="preset"
@@ -265,32 +356,53 @@ export class LmcPresetsEditor extends LitElement {
       </div>
       <div class="body">
         ${this._details(p, i)}
-        <div class="steps-title">${t(hass, 'editor.steps')}</div>
-        ${p.steps.map((step, s) => this._step(i, s, step))}
-        <div class="actions">
-          <ha-button
-            class="add-step"
-            @click=${() => this._set(i, { steps: [...p.steps, DEFAULT_STEP[firstOk]] })}
-          >
-            <ha-icon slot="start" icon="mdi:plus"></ha-icon>${t(hass, 'editor.add_step')}
-          </ha-button>
-          <ha-button
-            class="remove"
-            variant="danger"
-            appearance="plain"
-            @click=${() => this._fire(this.presets.filter((_, j) => j !== i))}
-          >
-            <ha-icon slot="start" icon="mdi:delete-outline"></ha-icon
-            >${t(hass, 'editor.remove_preset')}
-          </ha-button>
+        <div class="section-title">${t(hass, 'editor.steps')}</div>
+        ${
+          p.steps.length
+            ? p.steps.map((step, s) => this._step(i, s, step))
+            : html`<p class="empty">${t(hass, 'editor.no_steps')}</p>`
+        }
+        <div class="section-title add-step-title">${t(hass, 'editor.add_step')}</div>
+        <div class="chips" role="group" aria-label=${t(hass, 'editor.add_step')}>
+          ${addable.map(
+            (type) =>
+              html`<button
+                class="chip add-step"
+                data-type=${type}
+                @click=${() => {
+                  const first = samples(type).find(this._ok) ?? DEFAULT_STEP[type];
+                  this._set(i, { steps: [...p.steps, first] });
+                }}
+              >
+                <ha-icon icon=${ICON[type]}></ha-icon>${t(hass, `editor.step.${type}`)}
+              </button>`,
+          )}
         </div>
+        ${this._plan(p)}
+        <ha-button
+          class="remove"
+          variant="danger"
+          appearance="plain"
+          @click=${() => this._fire(this.presets.filter((_, j) => j !== i))}
+        >
+          <ha-icon slot="start" icon="mdi:delete-outline"></ha-icon>${t(
+            hass,
+            'editor.remove_preset',
+          )}
+        </ha-button>
       </div>
     </ha-expansion-panel>`;
+  }
+
+  private _add(preset: Preset) {
+    this._open = preset.id;
+    this._fire([...this.presets, preset]);
   }
 
   render() {
     const hass = this.hass;
     if (!hass) return html``;
+    const missing = defaultPresets(hass).filter((d) => !this.presets.some((p) => p.id === d.id));
     return html`<lmc-sortable
         .itemStyles=${LmcPresetsEditor.styles}
         .items=${this.presets}
@@ -303,25 +415,28 @@ export class LmcPresetsEditor extends LitElement {
           this._fire(next);
         }}
       ></lmc-sortable>
-      <ha-button
-        class="add-preset"
-        appearance="filled"
-        @click=${() => {
-          const id = newId();
-          this._open = id;
-          this._fire([
-            ...this.presets,
-            {
-              id,
+      <div class="section-title add-title">${t(hass, 'editor.add_preset')}</div>
+      <div class="chips">
+        <button
+          class="chip add-preset"
+          @click=${() =>
+            this._add({
+              id: newId(),
               name: t(hass, 'editor.new_preset'),
               color: PALETTE[this.presets.length % PALETTE.length],
               steps: [],
-            },
-          ]);
-        }}
-      >
-        <ha-icon slot="start" icon="mdi:plus"></ha-icon>${t(hass, 'editor.add_preset')}
-      </ha-button>`;
+            })}
+        >
+          <ha-icon icon="mdi:plus"></ha-icon>${t(hass, 'editor.empty_preset')}
+        </button>
+        ${missing.map(
+          (d) =>
+            html`<button class="chip add-default" data-id=${d.id} @click=${() => this._add(d)}>
+              <ha-icon icon=${d.icon ?? 'mdi:plus'} style="color:${d.color ?? 'inherit'}"></ha-icon
+              >${d.name}
+            </button>`,
+        )}
+      </div>`;
   }
 
   static styles = css`
@@ -353,31 +468,109 @@ export class LmcPresetsEditor extends LitElement {
     }
     .body {
       display: grid;
-      gap: 12px;
+      gap: 10px;
       padding: 8px 0 4px;
     }
-    .steps-title {
+    .section-title {
       font-weight: 500;
+      margin-top: 4px;
+    }
+    .add-step-title {
+      font-size: 0.9em;
+      color: var(--secondary-text-color);
+    }
+    .add-title {
+      margin-top: 16px;
     }
     .step {
-      display: flex;
-      align-items: flex-start;
+      display: grid;
       gap: 4px;
-      padding: 8px 0 0 12px;
-      border-left: 2px solid var(--divider-color);
+      padding: 6px 8px 10px 12px;
+      border-radius: 12px;
+      background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
     }
-    .step ha-form {
-      flex: 1;
-      min-width: 0;
+    .step.missing {
+      opacity: 0.6;
     }
-    .actions {
+    .step-head {
       display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
     }
-    .add-preset {
-      margin-top: 8px;
+    .step-head > ha-icon {
+      color: var(--secondary-text-color);
+      --mdc-icon-size: 20px;
+    }
+    .step-name {
+      flex: 1;
+      font-weight: 500;
+    }
+    .note {
+      color: var(--secondary-text-color);
+      font-size: 0.8125em;
+    }
+    .empty {
+      margin: 0;
+      color: var(--secondary-text-color);
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 0 12px 0 8px;
+      border-radius: 16px;
+      border: 1px solid var(--divider-color);
+      background: none;
+      color: var(--primary-text-color);
+      font: inherit;
+      font-size: 0.875em;
+      cursor: pointer;
+    }
+    .chip:hover {
+      background: var(--secondary-background-color);
+    }
+    .chip:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+    .chip ha-icon {
+      --mdc-icon-size: 18px;
+    }
+    .plan {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px dashed var(--divider-color);
+    }
+    .plan-title {
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+    .plan ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+      font-size: 0.875em;
+    }
+    .plan li {
+      display: flex;
+      gap: 12px;
+    }
+    .when {
+      flex: none;
+      min-width: 6.5em;
+      color: var(--secondary-text-color);
+    }
+    .remove {
+      justify-self: end;
     }
   `;
 }

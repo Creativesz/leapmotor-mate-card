@@ -20,19 +20,25 @@ export interface LmcColors {
   radius?: number;
   glow?: boolean;
 }
+/** `minutes`: switch it off (or close it) again after that long; Home Assistant does that. */
+type Timed = { minutes?: number };
 export type PresetStep =
   | { type: 'target_temp'; value: number }
   | { type: 'fan_level'; value: number }
-  | { type: 'recirculation'; on: boolean }
-  | {
+  | ({ type: 'recirculation'; on: boolean } & Timed)
+  | ({
       type: 'ac_mode';
       mode: 'auto' | 'off' | 'quick_heat' | 'quick_cool' | 'quick_ventilation' | 'defrost';
-    }
-  | { type: 'heat'; target: 'driver_seat' | 'passenger_seat' | 'steering' | 'mirror'; on: boolean }
+    } & Timed)
+  | ({
+      type: 'heat';
+      target: 'driver_seat' | 'passenger_seat' | 'steering' | 'mirror';
+      on: boolean;
+    } & Timed)
   | { type: 'preheat_battery' }
-  | { type: 'windows'; open: boolean }
-  | { type: 'sunshade'; open: boolean }
-  /** Pause, in minutes (at most 10), before the next step; e.g. air the car, then close up. */
+  | ({ type: 'windows'; open: boolean } & Timed)
+  | ({ type: 'sunshade'; open: boolean } & Timed)
+  /** Pause, in minutes (at most 10), before the next step. Older configs; the editor offers durations instead. */
   | { type: 'wait'; value: number };
 export interface Preset {
   id: string;

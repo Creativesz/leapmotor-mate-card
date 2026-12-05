@@ -54,12 +54,17 @@ the visual editor:
   (19 °C, quick cool), **Hot car** (windows open, 16 °C, fan at full, quick cool, and after two
   minutes the windows close again), **Defrost** (defrost and heated mirrors) and **All off**
   (climate and all heating off). Drag them into another order, change their name, icon, colour and
-  steps, remove them, or add your own. Steps your car does not have are skipped.
+  steps, remove them, or add your own. A removed ready-made preset can be added back under
+  **Add preset**. Steps your car does not have are skipped.
+- Each step is one row: what it does and, for heating, windows, sunshade, recirculation and the
+  climate mode, **How long**. "Driver seat heating on for 10 minutes" or "Open windows for 2
+  minutes" is one step; Home Assistant switches it off or closes it again afterwards. Under the
+  steps, **What happens** shows what runs right away and what runs after how many minutes.
 - After a windows or sunshade step the card waits up to 90 seconds for the car to report that the
   windows or sunshade actually moved. If it does not, the preset stops there and says so.
-- At a wait step Home Assistant takes over the rest of the preset, so the windows also close when
-  you close the app or the dashboard. See [Presets with a wait](#presets-with-a-wait); normally
-  there is nothing to set up.
+- What runs later is done by Home Assistant, so the windows also close when you close the app or
+  the dashboard. See [Presets with a time limit](#presets-with-a-time-limit); normally there is
+  nothing to set up.
 
 ![Charging, with a door and the trunk open](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png)
 
@@ -117,17 +122,19 @@ presets:
 Step types: `target_temp` (`value` 16–30), `fan_level` (`value` 1–7), `recirculation` (`on`),
 `ac_mode` (`mode`: `auto`, `off`, `quick_heat`, `quick_cool`, `quick_ventilation`, `defrost`),
 `heat` (`target`: `driver_seat`, `passenger_seat`, `steering`, `mirror`; `on`),
-`preheat_battery`, `windows` (`open`), `sunshade` (`open`) and `wait` (`value` in minutes,
-at most 10). The editor only offers the steps your car supports. Windows open to Mate's vent
+`preheat_battery`, `windows` (`open`) and `sunshade` (`open`). Give a step that switches
+something on or opens it `minutes` (at most 30) to have it switched off or closed again after that
+time, for example `{ type: windows, open: true, minutes: 2 }`. Older configs may still use a
+`wait` step (`value` in minutes, at most 10). The editor only offers the steps your car supports. Windows open to Mate's vent
 position (20 %); Mate does not offer Home Assistant a way to choose another percentage.
 
 Without a `presets` key the card shows the five defaults. `presets: []` shows none.
 
-## Presets with a wait
+## Presets with a time limit
 
-From a wait step onward, a preset runs in Home Assistant itself, not in your browser. Home
-Assistant waits and sends the remaining steps, so **Hot car** closes the windows after two minutes
-even when you have closed the app. If the car does not confirm a windows or sunshade step, Home
+The end of a step with a time limit runs in Home Assistant itself, not in your browser. Home
+Assistant waits and then switches it off or closes it, so **Hot car** closes the windows after two
+minutes even when you have closed the app. If the car does not confirm a windows or sunshade step, Home
 Assistant sends it once more; if the car still does not confirm it, it stops and leaves a
 notification in Home Assistant.
 
@@ -136,10 +143,10 @@ Normally there is nothing to set up:
 - For an administrator, Home Assistant runs the steps straight away.
 - For other users, Home Assistant needs a small helper script, `script.leapmotor_mate_card_steps`.
   The card adds it to your scripts by itself the first time an administrator opens a dashboard
-  with the card. Until then, a preset with a wait sends nothing for other users and says why, so
+  with the card. Until then, a preset with a time limit sends nothing for other users and says why, so
   windows never open without something to close them.
 
-If Home Assistant restarts during the wait, the remaining steps do not run.
+If Home Assistant restarts in the meantime, what was still to come does not run.
 
 ### If the card could not add the script
 

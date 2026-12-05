@@ -89,7 +89,7 @@ export const SCRIPT_CONFIG = {
 };
 
 export const needsScript = (presets: Preset[]) =>
-  presets.some((p) => p.steps.some((s) => s.type === 'wait'));
+  presets.some((p) => p.steps.some((s) => s.type === 'wait' || ('minutes' in s && !!s.minutes)));
 
 let install: Promise<string | undefined> | undefined;
 

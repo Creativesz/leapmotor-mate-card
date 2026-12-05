@@ -3,6 +3,9 @@ import * as mdi from '@mdi/js';
 import '../src/leapmotor-mate-card';
 import { KEYS } from '../src/core/keys';
 import { DEFAULT_BLOCKS } from '../src/ui/card';
+import { resolveVehicle } from '../src/core/resolve';
+import { defaultPresets } from '../src/core/presets';
+import '../src/ui/editor/presets-editor';
 import type { HassEntity, HomeAssistant, LmcConfig } from '../src/types';
 
 const SLUG = 'leapmotor_mate_123456_';
@@ -224,7 +227,7 @@ const width = params.get('w') ?? '500';
 const only = params.get('v');
 const main = document.getElementById('cards')!;
 for (const [i, v] of variants.entries()) {
-  if (only !== null && String(i) !== only) continue;
+  if (params.has('editor') || (only !== null && String(i) !== only)) continue;
   const fig = document.createElement('figure');
   fig.className = v.page;
   fig.innerHTML = `<figcaption>${v.caption}</figcaption>`;
@@ -273,6 +276,8 @@ if (!customElements.get('ha-icon'))
         this.attributeChangedCallback();
       }
       attributeChangedCallback() {
+        // Not while Lit clones a template: a child added then shifts the nodes Lit counts.
+        if (!this.isConnected) return;
         const name = (this.getAttribute('icon') ?? '').replace(/^mdi:/, '');
         const key = 'mdi' + name.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase());
         const path = (mdi as Record<string, string>)[key] ?? '';
@@ -292,3 +297,73 @@ window.loadCardHelpers ??= async () => ({
     return el;
   },
 });
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- loose stand-ins for HA's elements */
+// ?editor: the preset editor, with plain stand-ins for HA's own form elements.
+if (params.has('editor')) {
+  type Field = { name: string; schema?: Field[]; selector: Record<string, any> };
+  const def = (tag: string, render: (el: any) => string, events?: (el: any) => void) => {
+    if (customElements.get(tag)) return;
+    customElements.define(
+      tag,
+      class extends HTMLElement {
+        connectedCallback() {
+          queueMicrotask(() => {
+            const out = render(this);
+            if (out) this.innerHTML = out;
+            events?.(this);
+          });
+        }
+      },
+    );
+  };
+  def(
+    'ha-icon-button',
+    () => '',
+    (el) => (el.style.cssText = 'display:inline-flex;cursor:pointer;padding:4px'),
+  );
+  def(
+    'ha-button',
+    () => '',
+    (el) =>
+      (el.style.cssText =
+        'display:inline-flex;gap:6px;align-items:center;color:#c62828;cursor:pointer;padding:8px 0'),
+  );
+  def(
+    'ha-expansion-panel',
+    () => '',
+    (el) => {
+      el.style.cssText =
+        'display:block;border:1px solid #ccc;border-radius:12px;padding:8px 12px;background:#fff';
+    },
+  );
+  def('ha-form', (el) => {
+    const flat = (el.schema as Field[]).flatMap((f) => f.schema ?? [f]);
+    const lbl = (n: string) => el.computeLabel?.({ name: n }) ?? n;
+    return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">${flat
+      .map((f) => {
+        const v = el.data?.[f.name] ?? '';
+        const sel = f.selector.select;
+        const input = sel
+          ? `<select style="width:100%;padding:8px">${sel.options.map((o: any) => `<option ${o.value === v ? 'selected' : ''}>${o.label}</option>`).join('')}</select>`
+          : f.selector.boolean
+            ? `<input type="checkbox" ${v ? 'checked' : ''}>`
+            : `<input value="${Array.isArray(v) ? '' : v}" style="width:100%;padding:8px;box-sizing:border-box">`;
+        return `<label style="font-size:12px;color:#666">${lbl(f.name)}${input}</label>`;
+      })
+      .join('')}</div>`;
+  });
+  const hass = fakeHass({}, false, params.get('lang') ?? 'en');
+  const res = resolveVehicle(hass, { type: 'custom:leapmotor-mate-card' });
+  const ed = document.createElement('lmc-presets-editor') as any;
+  ed.hass = hass;
+  ed.ents = res.ok ? res.entities : undefined;
+  const presets = defaultPresets(hass).filter((p) => p.id !== 'defrost');
+  ed.presets = presets;
+  ed._open = 'hot_car';
+  ed.addEventListener('lmc-change', (e: CustomEvent) => (ed.presets = e.detail));
+  const fig = document.createElement('figure');
+  fig.style.cssText = 'width:440px;background:#fff';
+  fig.append(ed);
+  main.append(fig);
+}

@@ -5,6 +5,8 @@ import {
   runSteps,
   scriptSteps,
   stepToCall,
+  timeline,
+  undoOf,
   waitForState,
 } from '../../src/core/commands';
 import { resolveVehicle, type VehicleEntities } from '../../src/core/resolve';
@@ -141,7 +143,56 @@ describe('runSteps', () => {
     const ok = await runSteps(hass, steps, entsOf(hass), (_s, e) => (error = e));
     expect(ok).toBe(false);
     expect(hass.callService).not.toHaveBeenCalled();
-    expect(error?.index).toBe(1);
+    expect(error?.index).toBe(2);
+  });
+
+  it('a step with a duration runs now and hands its undo to Home Assistant', async () => {
+    const hass = fakeHass();
+    const call = vi.mocked(hass.callService);
+    const updates: StepState[][] = [];
+    const run = vi.fn().mockResolvedValue(undefined);
+    const steps: PresetStep[] = [
+      { type: 'heat', target: 'driver_seat', on: true, minutes: 10 },
+      { type: 'target_temp', value: 20 },
+    ];
+    const done = runSteps(hass, steps, entsOf(hass), (s) => updates.push(s), {
+      delayMs: 0,
+      handOff: { run, name: 'Seat', failed: () => '' },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await done).toBe(true);
+    expect(call).toHaveBeenCalledTimes(2);
+    const sent = run.mock.calls[0][0] as { steps: { wait?: number; action?: string }[] };
+    // 10 minutes, then the heat-off switch call
+    expect(sent.steps.map((x) => x.wait ?? x.action)).toEqual([10, 'button.press']);
+    expect(updates[updates.length - 1]).toEqual(['done', 'done']);
+  });
+
+  it('timeline orders undos by time, chunks long gaps and caps a duration at 30 min', () => {
+    const ents = entsOf(fakeHass());
+    const steps: PresetStep[] = [
+      { type: 'windows', open: true, minutes: 2 },
+      { type: 'heat', target: 'driver_seat', on: true, minutes: 45 },
+    ];
+    const { now, later } = timeline(steps, ents);
+    expect(now).toEqual([true, true]);
+    expect(later.map((l) => [l.at, l.index])).toEqual([
+      [2, 0],
+      [30, 1],
+    ]);
+    const out = scriptSteps(later, ents, { run: vi.fn(), name: 'x', failed: () => '' });
+    expect(out.map((x) => ('wait' in x ? x.wait : 'act'))).toEqual([2, 'act', 10, 10, 8, 'act']);
+  });
+
+  it('undoOf: on becomes off, open becomes close, settings have none', () => {
+    expect(undoOf({ type: 'windows', open: true })).toEqual({ type: 'windows', open: false });
+    expect(undoOf({ type: 'heat', target: 'steering', on: true })).toEqual({
+      type: 'heat',
+      target: 'steering',
+      on: false,
+    });
+    expect(undoOf({ type: 'windows', open: false })).toBeNull();
+    expect(undoOf({ type: 'target_temp', value: 20 })).toBeNull();
   });
 
   it('a wait with nothing to run after it is skipped and needs no script', async () => {
@@ -160,15 +211,16 @@ describe('runSteps', () => {
 
   it('scriptSteps caps a wait at 10 minutes and drops steps the car lacks', () => {
     const ents = { ...entsOf(fakeHass()), close_sunshade: undefined };
-    const out = scriptSteps(
-      [
-        { type: 'wait', value: 60 },
-        { type: 'sunshade', open: false },
-        { type: 'target_temp', value: 20 },
-      ],
-      ents,
-      { run: vi.fn(), name: 'x', failed: () => '' },
-    );
+    const steps: PresetStep[] = [
+      { type: 'wait', value: 60 },
+      { type: 'sunshade', open: false },
+      { type: 'target_temp', value: 20 },
+    ];
+    const out = scriptSteps(timeline(steps, ents).later, ents, {
+      run: vi.fn(),
+      name: 'x',
+      failed: () => '',
+    });
     expect(out).toEqual([
       { wait: 10 },
       {

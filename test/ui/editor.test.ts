@@ -430,12 +430,12 @@ describe('leapmotor-mate-card-editor', () => {
     expect(last().presets![0].id).toMatch(/^p/);
     el.setConfig(last());
     ({ root } = await rows(el, 'lmc-presets-editor'));
-    root.querySelector<HTMLElement>('.add-step')!.click();
+    root.querySelector<HTMLElement>('.add-step[data-type="target_temp"]')!.click();
     expect(last().presets![0].steps[0]).toEqual({ type: 'target_temp', value: 21 });
     el.setConfig(last());
     ({ root } = await rows(el, 'lmc-presets-editor'));
     const step = root.querySelector('.step ha-form') as Form;
-    formEvent(step, { ...step.data, target_temp: 19.5 });
+    formEvent(step, { ...step.data, value: 19.5 });
     expect(last().presets![0].steps[0]).toEqual({ type: 'target_temp', value: 19.5 });
   });
 
@@ -453,23 +453,67 @@ describe('leapmotor-mate-card-editor', () => {
     expect(cfg).toEqual(snapshot);
   });
 
-  it('switching a step type gives that type a default value', async () => {
+  it('a step gets a duration in the same row; off or closed drops it', async () => {
     const cfg: LmcConfig = {
       ...base,
-      presets: [{ id: 'a', name: 'A', steps: [{ type: 'target_temp', value: 21 }] }],
+      presets: [{ id: 'a', name: 'A', steps: [{ type: 'heat', target: 'driver_seat', on: true }] }],
     };
     const { el, last } = await mount(cfg);
     const { root } = await rows(el, 'lmc-presets-editor');
     const step = root.querySelector('.step ha-form') as Form;
-    formEvent(step, { ...step.data, type: 'heat' });
-    expect(last().presets![0].steps[0]).toEqual({ type: 'heat', target: 'driver_seat', on: true });
+    expect(step.data).toMatchObject({ on: 'on', minutes: '' });
+    formEvent(step, { ...step.data, minutes: '10' });
+    expect(last().presets![0].steps[0]).toEqual({
+      type: 'heat',
+      target: 'driver_seat',
+      on: true,
+      minutes: 10,
+    });
+    formEvent(step, { ...step.data, on: 'off', minutes: '10' });
+    expect(last().presets![0].steps[0]).toEqual({ type: 'heat', target: 'driver_seat', on: false });
+  });
+
+  it('shows what happens when, and removes a step with its cross', async () => {
+    const cfg: LmcConfig = {
+      ...base,
+      presets: [
+        {
+          id: 'a',
+          name: 'A',
+          steps: [
+            { type: 'windows', open: true, minutes: 2 },
+            { type: 'target_temp', value: 16 },
+          ],
+        },
+      ],
+    };
+    const { el, last } = await mount(cfg);
+    const { root } = await rows(el, 'lmc-presets-editor');
+    const plan = root.querySelector('.plan')!.textContent!.replace(/\s+/g, ' ');
+    expect(plan).toContain('Right away');
+    expect(plan).toContain('After 2 min');
+    expect(plan).toContain('Close windows');
+    root.querySelector<HTMLElement>('.remove-step')!.click();
+    expect(last().presets![0].steps).toEqual([{ type: 'target_temp', value: 16 }]);
+  });
+
+  it('ready-made presets that are gone can be added back', async () => {
+    const { el, last } = await mount({ ...base, presets: [] });
+    const { owner } = await rows(el, 'lmc-presets-editor');
+    const ids = [...owner.querySelectorAll<HTMLElement>('.add-default')].map((b) => b.dataset.id);
+    expect(ids).toEqual(['winter_morning', 'cool_down', 'hot_car', 'defrost', 'all_off']);
+    owner.querySelector<HTMLElement>('.add-default[data-id="all_off"]')!.click();
+    expect(last().presets!.map((p) => p.id)).toEqual(['all_off']);
   });
 
   type Sel = { name: string; selector: { select: { options: { value: string }[] } } };
   const options = (f: Form, name: string) =>
-    (f.schema as unknown as Sel[])
+    (f.schema as unknown as (Sel & { schema?: Sel[] })[])
+      .flatMap((x) => x.schema ?? [x])
       .find((x) => x.name === name)!
       .selector.select.options.map((o) => o.value);
+  const addable = (root: ParentNode) =>
+    [...root.querySelectorAll<HTMLElement>('.add-step')].map((b) => b.dataset.type);
 
   it('steps only offer what the car supports', async () => {
     const hass = fakeHass({
@@ -487,8 +531,8 @@ describe('leapmotor-mate-card-editor', () => {
     const step = root.querySelector('.step ha-form') as Form;
     expect(options(step, 'target')).toContain('driver_seat');
     expect(options(step, 'target')).not.toContain('passenger_seat');
-    expect(options(step, 'type')).toContain('heat');
-    expect(options(step, 'type')).not.toContain('preheat_battery');
+    expect(addable(root)).toContain('heat');
+    expect(addable(root)).not.toContain('preheat_battery');
   });
 
   it('allows every step type when no car resolves', async () => {
@@ -499,7 +543,7 @@ describe('leapmotor-mate-card-editor', () => {
     };
     const { el } = await mount(cfg, hass);
     const { root } = await rows(el, 'lmc-presets-editor');
-    expect(options(root.querySelector('.step ha-form') as Form, 'type')).toHaveLength(9);
+    expect(addable(root)).toHaveLength(8);
   });
 
   it('model and version: picking a model selects its first battery', async () => {

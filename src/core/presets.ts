@@ -26,19 +26,17 @@ const DEFAULTS: (Omit<Preset, 'name'> & { key: string })[] = [
     ],
   },
   {
-    // Let the hot air out first, then close up and keep cooling.
+    // Let the hot air out for two minutes while cooling; Home Assistant closes the windows.
     id: 'hot_car',
     key: 'preset.hot_car',
     icon: 'mdi:weather-sunny-alert',
     color: '#f43f5e',
     confirm: true,
     steps: [
-      { type: 'windows', open: true },
+      { type: 'windows', open: true, minutes: 2 },
       { type: 'target_temp', value: 16 },
       { type: 'fan_level', value: 7 },
       { type: 'ac_mode', mode: 'quick_cool' },
-      { type: 'wait', value: 2 },
-      { type: 'windows', open: false },
     ],
   },
   {
@@ -66,9 +64,11 @@ const DEFAULTS: (Omit<Preset, 'name'> & { key: string })[] = [
   },
 ];
 
-/** The configured presets, or the defaults in the user's language when none are set. */
+/** The ready-made presets in the user's language; the editor offers them to add back. */
+export const defaultPresets = (hass: HomeAssistant): Preset[] =>
+  DEFAULTS.map(({ key, ...p }) => ({ ...p, name: t(hass, key) }) as Preset);
+
+/** The configured presets, or the defaults when none are set. */
 export function presetsOf(hass: HomeAssistant, config?: LmcConfig): Preset[] {
-  return (
-    config?.presets ?? DEFAULTS.map(({ key, ...p }) => ({ ...p, name: t(hass, key) }) as Preset)
-  );
+  return config?.presets ?? defaultPresets(hass);
 }
