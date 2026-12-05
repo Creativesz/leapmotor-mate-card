@@ -41,6 +41,15 @@ describe('card shell', () => {
     ]);
   });
 
+  it('a chosen language reaches every block, whatever the profile language', async () => {
+    const card = await mount({ language: 'fr' });
+    const blocks = [...card.shadowRoot!.querySelectorAll('.panel > *')] as unknown as {
+      hass: { locale: { language: string } };
+    }[];
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks) expect(b.hass.locale.language).toBe('fr');
+  });
+
   it('hides the presets block once every preset is removed', async () => {
     const card = await mount({ presets: [] });
     expect(blockTags(card)).not.toContain('lmc-presets');

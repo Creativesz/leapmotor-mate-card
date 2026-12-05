@@ -100,7 +100,7 @@
   "editor.block.presets": "Klimaatpresets",
   "editor.block.quick_actions": "Snelle acties",
   "editor.block.trips": "Recente ritten",
-  "editor.block.charges": "Laden",
+  "editor.block.charges": "Laatste laadsessie en laden",
   "editor.quick_actions": "Snelle acties",
   "editor.presets": "Presets",
   "editor.add_preset": "Preset toevoegen",
@@ -189,8 +189,8 @@
   "editor.image.drawing": "Tekening",
   "editor.image.url": "Eigen foto (URL)",
   "editor.image_url": "URL van de foto",
-  "editor.content_help": "Zet aan wat je wilt zien en sleep de regels in de juiste volgorde. De panelen volgen deze volgorde.",
-  "editor.presets_help": "Een preset stuurt met één tik meerdere klimaatinstellingen, bijvoorbeeld Winterochtend: 21 °C, stoelverwarming en ontdooien.",
+  "editor.content_help": "De kaart heeft maximaal vier panelen. Sleep een paneel om het te verplaatsen, sleep een regel om die binnen het paneel te verplaatsen, en zet uit wat je niet wilt zien.",
+  "editor.presets_help": "Een preset stuurt meerdere klimaatinstellingen met één tik, bijvoorbeeld Wintermorgen: 22 °C, snel verwarmen, stoel- en stuurverwarming.",
   "editor.model_family": "Model",
   "editor.accent_custom": "Eigen accentkleur",
   "editor.drag": "Sleep om de volgorde te wijzigen",
@@ -201,5 +201,11 @@
   "editor.remove_preset": "Preset verwijderen",
   "preset.winter_morning": "Wintermorgen",
   "preset.cool_down": "Afkoelen",
-  "preset.defrost": "Ontdooien"
+  "preset.defrost": "Ontdooien",
+  "editor.panel.battery": "Accu en status",
+  "editor.panel.car": "Auto",
+  "editor.panel.history": "Geschiedenis",
+  "editor.panel.location": "Kaart",
+  "editor.language": "Taal",
+  "editor.language_auto": "Automatisch (taal van Home Assistant)"
 }

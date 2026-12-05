@@ -100,7 +100,7 @@
   "editor.block.presets": "Climate presets",
   "editor.block.quick_actions": "Quick actions",
   "editor.block.trips": "Recent trips",
-  "editor.block.charges": "Charging",
+  "editor.block.charges": "Last charge and charging",
   "editor.quick_actions": "Quick actions",
   "editor.presets": "Presets",
   "editor.add_preset": "Add preset",
@@ -189,8 +189,8 @@
   "editor.image.drawing": "Drawing",
   "editor.image.url": "Own picture (URL)",
   "editor.image_url": "Picture URL",
-  "editor.content_help": "Switch on what to show and drag the rows into order. The panels follow this order.",
-  "editor.presets_help": "A preset sends several climate settings with one tap, for example Winter morning: 21 °C, seat heating and defrost.",
+  "editor.content_help": "The card has up to four panels. Drag a panel to move it, drag a row to move it within its panel, and switch off what you do not want to see.",
+  "editor.presets_help": "A preset sends several climate settings with one tap, for example Winter morning: 22 °C, quick heat, seat and steering wheel heating.",
   "editor.model_family": "Model",
   "editor.accent_custom": "Own accent colour",
   "editor.drag": "Drag to change the order",
@@ -201,5 +201,11 @@
   "editor.remove_preset": "Delete preset",
   "preset.winter_morning": "Winter morning",
   "preset.cool_down": "Cool down",
-  "preset.defrost": "Defrost"
+  "preset.defrost": "Defrost",
+  "editor.panel.battery": "Battery and status",
+  "editor.panel.car": "Car",
+  "editor.panel.history": "History",
+  "editor.panel.location": "Map",
+  "editor.language": "Language",
+  "editor.language_auto": "Automatic (Home Assistant language)"
 }

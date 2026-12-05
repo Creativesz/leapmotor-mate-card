@@ -4,7 +4,7 @@ import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import type { BlockName, HomeAssistant, LmcConfig } from '../types';
 import { resolveVehicle, type VehicleEntities } from '../core/resolve';
 import { DEFAULT_STYLE, styleVars } from '../core/styles';
-import { t } from '../core/i18n';
+import { t, withLanguage } from '../core/i18n';
 import type { ConfirmDetail, LmcConfirmDialog } from './confirm-dialog';
 
 /** Every block, in the default order; V2L is opt-in (few owners use it). */
@@ -21,7 +21,8 @@ export const ALL_BLOCKS: BlockName[] = [
 ];
 export const DEFAULT_BLOCKS: BlockName[] = ALL_BLOCKS.filter((b) => b !== 'v2l');
 
-type Panel = 'battery' | 'car' | 'history' | 'location';
+export type Panel = 'battery' | 'car' | 'history' | 'location';
+export const PANELS: Panel[] = ['battery', 'car', 'history', 'location'];
 
 // Allowlist doubles as the guard that makes unsafeStatic safe: only these tags are ever rendered.
 const BLOCK_PART: Record<BlockName, [Panel, string]> = {
@@ -35,6 +36,8 @@ const BLOCK_PART: Record<BlockName, [Panel, string]> = {
   trips: ['history', 'lmc-trips'],
   location: ['location', 'lmc-location'],
 };
+
+export const panelOf = (b: BlockName): Panel => BLOCK_PART[b][0];
 
 // Rough height per block in 50 px rows, with the panels stacked (the narrow masonry case).
 const BLOCK_SIZE: Record<BlockName, number> = {
@@ -114,7 +117,7 @@ export class LeapmotorMateCard extends LitElement {
     const config = this._config;
     if (!config) return html``;
     if (!this.hass) return html`<ha-card>${config.name ?? 'Leapmotor'}</ha-card>`;
-    const hass = this.hass;
+    const hass = withLanguage(this.hass, config.language);
     const vars = styleMap(styleVars(config, hass.themes?.darkMode ?? false));
     const res = resolveVehicle(hass, config);
     if (!res.ok) {

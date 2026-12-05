@@ -71,6 +71,7 @@ All options:
 | --------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `device`        | the first Mate car                                                             | The device id of the car.                                                                                                                                                        |
 | `name`          | the device name                                                                | The name under the car.                                                                                                                                                          |
+| `language`      | your profile language                                                          | `cs`, `de`, `en`, `es`, `fr`, `hr`, `it`, `nl`, `pl` or `pt`.                                                                                                                    |
 | `vehicle_model` | none                                                                           | Model and battery, e.g. `b05-67`, `b10-56`, `c10-82`, `t03-37`, or `custom` with `capacity_kwh`.                                                                                 |
 | `style`         | `mate`                                                                         | `mate`, `clean`, `neon` or `app`.                                                                                                                                                |
 | `image`         | the Mate picture                                                               | `drawing` for the drawn car, or a URL to your own picture.                                                                                                                       |
@@ -120,7 +121,9 @@ Without a `presets` key the card shows the three defaults. `presets: []` shows n
 
 ## Languages
 
-English and Dutch, following the language set in your Home Assistant profile.
+The same ten languages as Leapmotor Mate: Czech, Dutch, English, French, German, Croatian,
+Italian, Polish, Portuguese and Spanish. The card follows the language of your Home Assistant
+profile; to choose another, set **Language** in the editor, or `language: de` in YAML.
 
 ## License
 

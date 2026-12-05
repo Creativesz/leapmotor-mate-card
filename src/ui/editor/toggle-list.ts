@@ -29,6 +29,12 @@ export class LmcToggleList extends LitElement {
   /** Display order, kept across toggles so a switched-off row stays where it was. */
   private _order?: string[];
 
+  willUpdate(changed: Map<string, unknown>) {
+    const ids = (items?: ToggleItem[]) => items?.map((i) => i.id).join() ?? '';
+    if (changed.has('items') && ids(changed.get('items') as ToggleItem[]) !== ids(this.items))
+      this._order = undefined;
+  }
+
   private get _rows(): ToggleItem[] {
     const byId = new Map(this.items.map((i) => [i.id, i]));
     const all = this.items.map((i) => i.id);

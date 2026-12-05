@@ -4,10 +4,11 @@ import { FAMILIES, familyOf } from '../../core/capacity';
 import { CAR_COLORS, carColorHex, colorsFor } from '../../core/colors';
 import { resolveVehicle } from '../../core/resolve';
 import { DEFAULT_STYLE, STYLES } from '../../core/styles';
-import { t } from '../../core/i18n';
+import { LANGUAGES, t, withLanguage } from '../../core/i18n';
 import { ALL_QUICK_ACTIONS, DEFAULT_QUICK_ACTIONS, ICONS } from '../blocks/quick-actions';
-import { ALL_BLOCKS, configBlocks } from '../card';
+import { configBlocks } from '../card';
 import './toggle-list';
+import './blocks-editor';
 import './presets-editor';
 import { presetsOf } from '../../core/presets';
 
@@ -26,6 +27,7 @@ const PLAIN_KEYS = [
   'trips_count',
   'charges_count',
   'animations',
+  'language',
 ] as const;
 type ImageMode = 'mate' | 'drawing' | 'url';
 const imageMode = (img?: string): ImageMode =>
@@ -60,6 +62,18 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
         selector: { device: { filter: { manufacturer: 'Leapmotor', model: 'Vehicle' } } },
       },
       { name: 'name', selector: { text: {} } },
+      {
+        name: 'language',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: [
+              { value: 'auto', label: t(hass, 'editor.language_auto') },
+              ...Object.entries(LANGUAGES).map(([value, l]) => ({ value, label: l.name })),
+            ],
+          },
+        },
+      },
       {
         name: 'model_family',
         selector: {
@@ -162,6 +176,7 @@ function formData(c: LmcConfig): FormData {
   const d: FormData = {};
   for (const k of PLAIN_KEYS) d[k] = c[k];
   d.style = c.style ?? DEFAULT_STYLE;
+  d.language = c.language ?? 'auto';
   for (const [k, v] of Object.entries(DEFAULTS)) d[k] ??= v;
   d.model_family = modelFamily(c);
   for (const k of COLOR_KEYS) d[`color_${k}`] = toRgb(c.colors?.[k]);
@@ -218,6 +233,7 @@ export class LeapmotorMateCardEditor extends LitElement {
     const changed = (k: string) => JSON.stringify(v[k]) !== JSON.stringify(before[k]);
     const next: Record<string, unknown> = { ...config };
     for (const k of PLAIN_KEYS) if (changed(k)) next[k] = v[k];
+    if (next.language === 'auto') delete next.language;
     if (changed('model_family')) {
       const f = v.model_family as string | undefined;
       // A new model starts on its first battery; the second field then offers the others.
@@ -268,8 +284,8 @@ export class LeapmotorMateCardEditor extends LitElement {
 
   render() {
     const config = this._config;
-    const hass = this.hass;
-    if (!config || !hass) return html``;
+    if (!config || !this.hass) return html``;
+    const hass = withLanguage(this.hass, config.language);
     const sch = schema(config, hass);
     const res = resolveVehicle(hass, config);
     const form = (sec: Section) =>
@@ -294,13 +310,11 @@ export class LeapmotorMateCardEditor extends LitElement {
       ${panel(
         'content',
         html`<p class="help">${t(hass, 'editor.content_help')}</p>
-          <lmc-toggle-list
-            class="blocks"
+          <lmc-blocks-editor
             .hass=${hass}
-            .items=${ALL_BLOCKS.map((b) => ({ id: b, label: t(hass, `editor.block.${b}`) }))}
-            .on=${configBlocks(config.blocks)}
+            .blocks=${configBlocks(config.blocks)}
             @lmc-change=${(e: CustomEvent<BlockName[]>) => this._patch({ blocks: e.detail })}
-          ></lmc-toggle-list>
+          ></lmc-blocks-editor>
           ${form('content')}`,
       )}
       ${panel(

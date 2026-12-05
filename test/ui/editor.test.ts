@@ -176,6 +176,20 @@ describe('leapmotor-mate-card-editor', () => {
   }
   const move = (sortable: HTMLElement, from: number, to: number) =>
     sortable.dispatchEvent(new CustomEvent('lmc-move', { detail: { from, to } }));
+  /** The blocks editor: its panel groups, and the rows of one panel. */
+  async function groups(el: Editor) {
+    const outer = await rows(el, 'lmc-blocks-editor');
+    const panel = async (p: string) => {
+      const list = outer.root.querySelector(`[data-panel="${p}"] lmc-toggle-list`) as Editor;
+      await list.updateComplete;
+      const sortable = list.shadowRoot!.querySelector('lmc-sortable') as Editor;
+      await sortable.updateComplete;
+      return { sortable, root: sortable.shadowRoot! };
+    };
+    const order = () =>
+      [...outer.root.querySelectorAll('[data-panel]')].map((g) => g.getAttribute('data-panel'));
+    return { ...outer, panel, order };
+  }
   const formEvent = (f: Element, value: Record<string, unknown>) =>
     f.dispatchEvent(new CustomEvent('value-changed', { detail: { value } }));
 
@@ -189,27 +203,114 @@ describe('leapmotor-mate-card-editor', () => {
     const snapshot = structuredClone(cfg);
     const { el, events } = await mount(cfg);
     await formChange(el, { color_accent: [1, 2, 3], style: 'app' });
-    move((await rows(el, 'lmc-toggle-list.blocks')).sortable, 3, 2);
+    move((await groups(el)).sortable, 1, 0);
     (await rows(el, 'lmc-presets-editor')).root.querySelector<HTMLElement>('.add-step')!.click();
     expect(events).toHaveLength(3);
     expect(cfg).toEqual(snapshot);
     expect(new Set(events).size).toBe(3);
   });
 
-  it('dragging trips above location reorders the blocks', async () => {
+  it('groups blocks by panel: dragging a panel moves all its blocks', async () => {
     const { el, last } = await mount({ ...base, blocks: ['header', 'location', 'trips'] });
-    const { sortable, root } = await rows(el, 'lmc-toggle-list.blocks');
-    // Enabled blocks come first, in their stored order.
-    expect(
-      [...root.querySelectorAll('[data-id]')].slice(0, 3).map((r) => r.getAttribute('data-id')),
-    ).toEqual(['header', 'location', 'trips']);
-    move(sortable, 2, 1);
+    const g = await groups(el);
+    expect(g.order()).toEqual(['battery', 'location', 'history', 'car']);
+    move(g.sortable, 2, 1);
     expect(last().blocks).toEqual(['header', 'trips', 'location']);
+  });
+
+  it('quick actions and presets stay with the car when the car panel moves to the top', async () => {
+    const { el, last } = await mount(base);
+    const g = await groups(el);
+    move(g.sortable, 1, 0);
+    expect(last().blocks).toEqual([
+      'car',
+      'quick_actions',
+      'presets',
+      'header',
+      'status',
+      'charges',
+      'trips',
+      'location',
+    ]);
+  });
+
+  it('dragging a row moves it within its panel', async () => {
+    const { el, last } = await mount(base);
+    const { sortable, root } = await (await groups(el)).panel('history');
+    expect([...root.querySelectorAll('[data-id]')].map((r) => r.getAttribute('data-id'))).toEqual([
+      'charges',
+      'trips',
+      'v2l',
+    ]);
+    move(sortable, 1, 0);
+    expect(last().blocks).toEqual([
+      'header',
+      'status',
+      'car',
+      'quick_actions',
+      'presets',
+      'trips',
+      'charges',
+      'location',
+    ]);
+  });
+
+  it('a panel switch turns a whole panel off, and back on with its usual blocks', async () => {
+    const { el, last } = await mount(base);
+    let g = await groups(el);
+    const sw = (p: string) =>
+      g.root.querySelector(`[data-panel="${p}"] .title ha-switch`) as HTMLInputElement;
+    sw('history').checked = false;
+    sw('history').dispatchEvent(new Event('change'));
+    expect(last().blocks).toEqual([
+      'header',
+      'status',
+      'car',
+      'quick_actions',
+      'presets',
+      'location',
+    ]);
+    el.setConfig(last());
+    g = await groups(el);
+    // The switched-off panel keeps its place.
+    expect(g.order()).toEqual(['battery', 'car', 'history', 'location']);
+    expect(sw('history').checked).toBe(false);
+    sw('history').checked = true;
+    sw('history').dispatchEvent(new Event('change'));
+    expect(last().blocks).toEqual(
+      base.blocks ?? [
+        'header',
+        'status',
+        'car',
+        'quick_actions',
+        'presets',
+        'charges',
+        'trips',
+        'location',
+      ],
+    );
+  });
+
+  it('language: a manual choice is stored and translates the editor; automatic removes it', async () => {
+    const { el, last } = await mount(base);
+    const f = () => el.shadowRoot!.querySelector('ha-form') as Form;
+    expect(f().data.language).toBe('auto');
+    await formChange(el, { language: 'de' });
+    expect(last().language).toBe('de');
+    el.setConfig(last());
+    await el.updateComplete;
+    expect(
+      el.shadowRoot!.querySelector('[data-section="content"]')!.getAttribute('header') ??
+        (el.shadowRoot!.querySelector('[data-section="content"]') as unknown as { header: string })
+          .header,
+    ).toBe('Was angezeigt wird');
+    await formChange(el, { language: 'auto' });
+    expect(last()).not.toHaveProperty('language');
   });
 
   it('a block switch removes and adds the block; V2L starts off', async () => {
     const { el, last } = await mount(base);
-    let { root } = await rows(el, 'lmc-toggle-list.blocks');
+    let { root } = await (await groups(el)).panel('history');
     expect((root.querySelector('[data-id="v2l"] ha-switch') as HTMLInputElement).checked).toBe(
       false,
     );
@@ -224,7 +325,7 @@ describe('leapmotor-mate-card-editor', () => {
       'location',
     ]);
     el.setConfig(last());
-    ({ root } = await rows(el, 'lmc-toggle-list.blocks'));
+    ({ root } = await (await groups(el)).panel('history'));
     flip(root, 'trips', true);
     expect(last().blocks).toContain('trips');
   });

@@ -246,6 +246,8 @@ for (const [i, v] of variants.entries()) {
     type: 'custom:leapmotor-mate-card',
     ...(shot ? { blocks: DEFAULT_BLOCKS.filter((b) => b !== 'location') } : {}),
     ...v.config,
+    // &lang=de: check how a translation fits.
+    ...(params.get('lang') ? { language: params.get('lang')! } : {}),
   });
   card.hass = fakeHass(v.states ?? {}, v.dark, v.language);
   fig.append(card);

@@ -72,6 +72,8 @@ export interface LmcConfig {
   car_color?: string;
   /** Car picture URL, e.g. /local/b05.png; the drawn diagram shows when unset. */
   image?: string;
+  /** A language code from LANGUAGES; unset follows the Home Assistant profile. */
+  language?: string;
 }
 
 // Minimal local subset of Home Assistant's frontend `hass` object.
