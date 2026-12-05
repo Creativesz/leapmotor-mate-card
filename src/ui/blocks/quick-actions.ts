@@ -101,8 +101,8 @@ const LOOK: Partial<Record<QuickActionId, Record<'on' | 'off', [string, string, 
   lock: { on: ['mdi:lock', 'locked', 'ok'], off: ['mdi:lock-open-variant', 'unlocked', 'warn'] },
   trunk: { on: ['mdi:car-back', 'trunk_open', 'warn'], off: ['mdi:car-back', 'trunk_closed', ''] },
   windows: {
-    on: ['mdi:window-open-variant', 'windows_open', 'warn'],
-    off: ['mdi:window-closed-variant', 'windows_closed', ''],
+    on: ['mdi:car-door', 'windows_open', 'warn'],
+    off: ['mdi:car-door', 'windows_closed', ''],
   },
   // An open sunshade is fine, so it is only lit, not a warning.
   sunshade: {

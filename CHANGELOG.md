@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.1
+
+- The windows button and the windows step in presets show a car door instead of a house window.
+
 ## v0.7.0
 
 - Trunk, windows and sunshade are one button each, like the lock: it shows the state (orange when

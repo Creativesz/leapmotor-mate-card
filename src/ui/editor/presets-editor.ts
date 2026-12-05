@@ -49,7 +49,7 @@ const ICON: Record<StepType, string> = {
   fan_level: 'mdi:fan',
   ac_mode: 'mdi:air-conditioner',
   heat: 'mdi:car-seat-heater',
-  windows: 'mdi:window-open-variant',
+  windows: 'mdi:car-door',
   sunshade: 'mdi:window-shutter',
   recirculation: 'mdi:autorenew',
   preheat_battery: 'mdi:battery-arrow-up',
