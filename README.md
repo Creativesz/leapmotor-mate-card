@@ -2,10 +2,15 @@
 
 # Leapmotor Mate Card
 
+[![Latest release](https://img.shields.io/github/v/release/Creativesz/leapmotor-mate-card)](https://github.com/Creativesz/leapmotor-mate-card/releases/latest)
+[![HACS](https://img.shields.io/badge/HACS-Dashboard-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin)
+[![License: MIT](https://img.shields.io/github/license/Creativesz/leapmotor-mate-card)](LICENSE)
+
 A dashboard card for Leapmotor cars that are connected to Home Assistant through the
 [Leapmotor Mate](https://github.com/ProtossBlaster/leapmotor-mate) add-on. It shows battery and range,
 the car with its doors, windows and tyres, quick actions, climate presets, charging, recent trips
-and the car's location, in one card.
+and the car's location, in one card. Works with the Leapmotor B03, B03X, B05, B10, C10 and T03,
+including the Hybrid EV versions.
 
 > [!IMPORTANT]
 > This card needs the Leapmotor Mate add-on: it reads the entities Mate creates and sends its
@@ -65,7 +70,7 @@ the visual editor:
   the dashboard. See [Presets with a time limit](#presets-with-a-time-limit); normally there is
   nothing to set up.
 
-![Charging, with a door and the trunk open](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png)
+![Charging, with a low tyre and V2L on](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png)
 
 ## YAML
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem with the Leapmotor Mate add-on itself
+    url: https://github.com/ProtossBlaster/leapmotor-mate/issues
+    about: Missing entities, wrong data or commands that do nothing are usually Mate's, not the card's.

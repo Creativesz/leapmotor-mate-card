@@ -1,0 +1,38 @@
+name: Bug report
+description: Something in the card looks or works wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: Card version
+      placeholder: '0.8.0'
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version
+    validations:
+      required: true
+  - type: input
+    id: mate
+    attributes:
+      label: Leapmotor Mate version and car model
+      placeholder: B05, Mate 1.2.3
+  - type: textarea
+    id: config
+    attributes:
+      label: Card configuration (YAML)
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Browser console errors or a screenshot
+      description: Remove your VIN and location first.

@@ -150,27 +150,36 @@ const variants: {
   states?: Record<string, string>;
   language?: string;
 }[] = [
-  { caption: 'Mate (default style)', page: 'mate', dark: true },
   {
-    caption: 'Mate with a car picture',
+    caption: 'Mate (default style), with the B05 picture Mate serves',
     page: 'mate',
     dark: true,
-    config: { image: '/dev/car-placeholder.svg', name: 'B05' },
+    config: {
+      image: '/dev/b05.png' /* not in git: the picture your own Mate serves */,
+      name: 'B05',
+    },
   },
   {
-    caption: 'Mate: charging, door + trunk open, low tyre, unlocked, V2L on',
+    caption: 'Mate with the drawing',
     page: 'mate',
     dark: true,
-    config: { animations: true, car_color: 'galaxy-silver' },
+    config: { image: 'drawing', name: 'B05' },
+  },
+  {
+    caption: 'Mate: charging, low tyre, unlocked, V2L on',
+    page: 'mate',
+    dark: true,
+    config: {
+      animations: true,
+      image: '/dev/b05.png' /* not in git: the picture your own Mate serves */,
+      name: 'B05',
+    },
     states: {
       charging: 'on',
       charge_power: '7.2',
       charge_time_remaining: '80',
       battery: '54',
       range: '205',
-      any_door: 'on',
-      door_front_left: 'on',
-      trunk: 'on',
       tyre_rr: '2.1',
       door_lock: 'unlocked',
       state: 'charging',
@@ -244,6 +253,11 @@ for (const [i, v] of variants.entries()) {
     document.body.style.padding = '0';
     document.body.style.background = 'transparent';
     fig.style.borderRadius = '0';
+    // The page height for a screenshot of exactly this figure (read with chrome --dump-dom).
+    setTimeout(
+      () => (document.body.dataset.h = String(Math.ceil(fig.getBoundingClientRect().bottom + 16))),
+      1500,
+    );
   }
   card.setConfig({
     type: 'custom:leapmotor-mate-card',

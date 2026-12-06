@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest something the card should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else (screenshots, links, other cards you like)
