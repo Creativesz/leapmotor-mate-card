@@ -39,12 +39,22 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
   }
 
   protected renderBefore(hass: HomeAssistant, ents: VehicleEntities) {
+    const slider = ents.charge_limit
+      ? html`<lmc-charge-limit
+          .hass=${hass}
+          .ents=${ents}
+          .config=${this.config}
+        ></lmc-charge-limit>`
+      : nothing;
+    return html`${this.renderLive(hass, ents)}${slider}`;
+  }
+
+  private renderLive(hass: HomeAssistant, ents: VehicleEntities) {
     // Stale data may no longer be charging, so the live view waits for fresh data.
     if (str(hass, ents.charging) !== 'on' || isStale(hass, ents)) return nothing;
     if (num(hass, ents.charge_power) === null) return nothing;
     const power = fmt(hass, ents.charge_power, 1);
     const min = num(hass, ents.charge_time_remaining);
-    const limit = num(hass, ents.charge_limit);
     return html`<div class="live" role="status">
       <div class="label">${t(hass, 'status.charging')}</div>
       <p class="line">
@@ -54,13 +64,6 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
             : t(hass, 'header.charging', { power })
         }
       </p>
-      ${
-        limit !== null
-          ? html`<p class="limit">
-              ${t(hass, 'charges.limit', { limit: fmt(hass, ents.charge_limit, 0) })}
-            </p>`
-          : nothing
-      }
     </div>`;
   }
 
@@ -137,10 +140,6 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
       .line {
         font-weight: 700;
         color: var(--lmc-c-ok);
-      }
-      .limit {
-        font-size: 0.8125em;
-        color: var(--lmc-c-muted);
       }
     `,
   ];

@@ -269,5 +269,15 @@
   "editor.colors_custom": "Vlastní barvy",
   "editor.help.style": "Mate: vždy tmavě modrá. Clean: řídí se motivem Home Assistant. Neon: tmavý se září. App: světlý nebo tmavý, řídí se Home Assistant.",
   "editor.help.colors_custom": "Vyberte barvy sami. Zvýraznění je barva rozsvícených tlačítek, odkazů jako „Vše“, baterie při nabíjení a předvoleb bez vlastní barvy. Pozadí je karta, plochy jsou bloky na ní.",
-  "editor.help.animations": "Pohyblivý lesk na ukazateli baterie během nabíjení. Ve výchozím stavu vypnuto; nikdy se nehýbe, když máte zapnuté „omezit pohyb“."
+  "editor.help.animations": "Pohyblivý lesk na ukazateli baterie během nabíjení. Ve výchozím stavu vypnuto; nikdy se nehýbe, když máte zapnuté „omezit pohyb“.",
+  "active.title": "Právě aktivní",
+  "active.none": "Nic není aktivní",
+  "active.climate": "Klimatizace {value} °C",
+  "active.climate_plain": "Klimatizace zapnutá",
+  "active.fan": "Ventilátor {value}",
+  "active.vent_driver": "Větrání sedadla řidiče {value}",
+  "active.vent_passenger": "Větrání sedadla spolujezdce {value}",
+  "active.tap_off": "Klepnutím vypnete",
+  "charges.limit_label": "Limit nabíjení",
+  "editor.block.active": "Právě aktivní"
 }

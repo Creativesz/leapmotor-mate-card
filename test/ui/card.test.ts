@@ -33,6 +33,7 @@ describe('card shell', () => {
       'lmc-header',
       'lmc-status',
       'lmc-car',
+      'lmc-active',
       'lmc-quick-actions',
       'lmc-presets',
       'lmc-charges',

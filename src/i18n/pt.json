@@ -269,5 +269,15 @@
   "editor.colors_custom": "Cores próprias",
   "editor.help.style": "Mate: sempre azul escuro. Clean: segue o tema do Home Assistant. Neon: escuro com brilho. App: claro ou escuro, segue o Home Assistant.",
   "editor.help.colors_custom": "Escolha as cores. O destaque é a cor de realce: botões acesos, ligações como «Todos», a bateria a carregar e predefinições sem cor própria. Fundo é o cartão, superfícies são os blocos.",
-  "editor.help.animations": "Um brilho em movimento na barra da bateria enquanto o carro carrega. Desligado por defeito; nunca se mexe com «reduzir movimento» ativo."
+  "editor.help.animations": "Um brilho em movimento na barra da bateria enquanto o carro carrega. Desligado por defeito; nunca se mexe com «reduzir movimento» ativo.",
+  "active.title": "Ativo agora",
+  "active.none": "Nada ativo",
+  "active.climate": "Clima {value} °C",
+  "active.climate_plain": "Clima ligado",
+  "active.fan": "Ventoinha {value}",
+  "active.vent_driver": "Ventilação do banco do condutor {value}",
+  "active.vent_passenger": "Ventilação do banco do passageiro {value}",
+  "active.tap_off": "Toque para desligar",
+  "charges.limit_label": "Limite de carga",
+  "editor.block.active": "Ativo agora"
 }

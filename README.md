@@ -26,12 +26,46 @@ including the Hybrid EV versions.
 
 ## Installation
 
-[![Open your Home Assistant instance and add this repository to the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin)
+The card is waiting to be accepted in the default HACS list. Until then, install it in one of two
+ways. Both give the same card and both update the same way.
 
-Or by hand: download `leapmotor-mate-card.js` from the
-[latest release](https://github.com/Creativesz/leapmotor-mate-card/releases/latest), put it in
-`/config/www/`, and add `/local/leapmotor-mate-card.js` as a JavaScript module under
-**Settings → Dashboards → ⋮ → Resources**.
+### Option 1: HACS, as a custom repository (recommended)
+
+You need [HACS](https://hacs.xyz/) installed in Home Assistant.
+
+1. Open **HACS**. Choose **⋮ → Custom repositories**.
+2. Repository: `https://github.com/Creativesz/leapmotor-mate-card`. Type: **Dashboard** (older
+   HACS versions call it _Lovelace_). Choose **Add**.
+3. Search for **Leapmotor Mate Card** in HACS and choose **Download**.
+4. Reload the browser page (Ctrl+F5, or pull down on the phone app) so the card is picked up.
+   HACS adds the resource by itself.
+
+Home Assistant then shows an update when a new version is released.
+
+### Option 2: by hand, without HACS
+
+1. Download `leapmotor-mate-card.js` from the
+   [latest release](https://github.com/Creativesz/leapmotor-mate-card/releases/latest) (under
+   **Assets**).
+2. Copy it to the `www` folder of your Home Assistant configuration, so it ends up as
+   `/config/www/leapmotor-mate-card.js`. With the **File editor** or **Samba share** add-on, or
+   over SSH, that is the folder next to `configuration.yaml`. If `www` does not exist, create it
+   and restart Home Assistant once.
+3. Turn on **Advanced mode** (your profile, bottom left) so the Resources page shows.
+4. Go to **Settings → Dashboards → ⋮ → Resources → Add resource**.
+   - URL: `/local/leapmotor-mate-card.js`
+   - Resource type: **JavaScript module**
+5. Reload the browser page (Ctrl+F5). The card now appears in the card picker.
+
+To update by hand, download the new file, replace the old one, and reload the page. If the old
+version stays, add a number to the URL (`/local/leapmotor-mate-card.js?v=0.9.0`) in the resource.
+
+If the card says it does not exist ("Custom element doesn't exist"), the resource is missing or
+the file is in the wrong place: open `/local/leapmotor-mate-card.js` in your browser; it must
+show the code, not a "not found" page.
+
+Once the card is accepted in the default list, you can also find it in HACS without adding the
+repository first.
 
 <!-- ha-marketplace:exclude-end -->
 
@@ -52,6 +86,8 @@ the visual editor:
 - **Appearance**: the style (Mate, Clean, Neon or App; all with the same rounded corners), the car picture, the paint colour, **Own colours** (accent, background, panels and text) and **Animations**.
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
+- **Active now**: one row of chips with only what is switched on at this moment: the climate with its target temperature and fan level, heated or ventilated seats (with their level), heated steering wheel and heated mirrors. A tap on a chip switches that one off. When nothing is on it says so.
+- **Charge limit**: under the last charge, a slider for the car's charge limit (50–100 %). It is sent when you let go; the car confirms after a minute or so, and the slider shows the value you asked for until then.
 - **Quick actions**: choose the buttons under the car and their order.
 - **Climate presets**: buttons that send several settings in one tap. The card starts with five:
   **Winter morning** (22 °C, quick heat, heated driver seat and steering wheel), **Cool down**
@@ -93,7 +129,7 @@ All options:
 | `car_color`     | per model                                                 | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                                                                                                                                      |
 | `colors`        | from the style                                            | Own colours as `#rrggbb`: `accent` (the highlight colour: lit buttons, links such as "All", the battery while charging, presets without their own colour), `background` (the card), `surface` (the panels), `text`; also `ok`, `warning`, `alert`, `radius` (px) and `glow: false`.           |
 | `animations`    | off                                                       | A moving shine over the battery bar while charging. Never moves when the device asks for reduced motion.                                                                                                                                                                                      |
-| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                                                                                                                                    |
+| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                                                                                                                          |
 | `quick_actions` | `lock`, `find_car`, `trunk`, `windows`, `preheat_battery` | Any of: `lock`, `trunk`, `windows`, `sunshade` (each one button that shows the state and does the opposite: green locked, orange not locked or open), `find_car`, `preheat_battery`, `unlock_charge_cable`. Older ids such as `unlock`, `open_trunk` or `close_windows` mean the same button. |
 | `trips_count`   | `5`                                                       | How many recent trips to show. For an administrator the trips and their kWh/100km come from the Mate add-on (measured by the car); otherwise the card works them out from the history.                                                                                                        |
 | `charges_count` | `3`                                                       | How many charge sessions to show.                                                                                                                                                                                                                                                             |

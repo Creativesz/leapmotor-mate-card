@@ -269,5 +269,15 @@
   "editor.colors_custom": "Couleurs personnelles",
   "editor.help.style": "Mate : toujours bleu foncé. Clean : suit votre thème Home Assistant. Neon : sombre avec un halo. App : clair ou sombre, suit Home Assistant.",
   "editor.help.colors_custom": "Choisissez vous-même les couleurs. L’accent est la couleur de mise en avant : boutons allumés, liens comme « Tout », la batterie en charge et les préréglages sans couleur propre. Fond = la carte, surfaces = les blocs dessus.",
-  "editor.help.animations": "Un reflet animé sur la barre de batterie pendant la charge. Désactivé par défaut ; il ne bouge jamais si « réduire les animations » est activé."
+  "editor.help.animations": "Un reflet animé sur la barre de batterie pendant la charge. Désactivé par défaut ; il ne bouge jamais si « réduire les animations » est activé.",
+  "active.title": "Actif maintenant",
+  "active.none": "Rien d’actif",
+  "active.climate": "Climatisation {value} °C",
+  "active.climate_plain": "Climatisation active",
+  "active.fan": "Ventilation {value}",
+  "active.vent_driver": "Ventilation siège conducteur {value}",
+  "active.vent_passenger": "Ventilation siège passager {value}",
+  "active.tap_off": "Touchez pour éteindre",
+  "charges.limit_label": "Limite de charge",
+  "editor.block.active": "Actif maintenant"
 }

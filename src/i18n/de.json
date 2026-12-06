@@ -269,5 +269,15 @@
   "editor.colors_custom": "Eigene Farben",
   "editor.help.style": "Mate: immer dunkelblau. Clean: folgt deinem Home-Assistant-Design. Neon: dunkel mit Leuchten. App: hell oder dunkel, folgt Home Assistant.",
   "editor.help.colors_custom": "Wähle die Farben selbst. Akzent ist die Hervorhebungsfarbe: leuchtende Tasten, Links wie „Alle“, die Batterie beim Laden und Voreinstellungen ohne eigene Farbe. Hintergrund ist die Karte, Flächen sind die Blöcke darauf.",
-  "editor.help.animations": "Ein wandernder Glanz über dem Batteriebalken, während das Auto lädt. Standardmäßig aus; er bewegt sich nie, wenn „Bewegung reduzieren“ an ist."
+  "editor.help.animations": "Ein wandernder Glanz über dem Batteriebalken, während das Auto lädt. Standardmäßig aus; er bewegt sich nie, wenn „Bewegung reduzieren“ an ist.",
+  "active.title": "Gerade aktiv",
+  "active.none": "Nichts aktiv",
+  "active.climate": "Klima {value} °C",
+  "active.climate_plain": "Klima an",
+  "active.fan": "Gebläse {value}",
+  "active.vent_driver": "Sitzbelüftung Fahrer {value}",
+  "active.vent_passenger": "Sitzbelüftung Beifahrer {value}",
+  "active.tap_off": "Zum Ausschalten tippen",
+  "charges.limit_label": "Ladelimit",
+  "editor.block.active": "Gerade aktiv"
 }

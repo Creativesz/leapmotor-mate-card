@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.0
+
+- New block **Active now**: one row of chips with only what is switched on right now: climate with
+  its target temperature, fan level, heated and ventilated seats with their level, heated steering
+  wheel and heated mirrors. A tap on a chip switches it off. It is on by default; switch it off
+  under **What to show**.
+- A **charge limit slider** under the last charge: set the car's limit (50–100 %) by letting go of
+  the slider. It shows the value you asked for until the car confirms.
+- The README now explains step by step how to install the card with HACS as a custom repository or
+  by hand, until it is accepted in the default HACS list.
+
 ## v0.8.0
 
 - Recent trips now come from the Mate add-on when the card can reach it: the same trips, places

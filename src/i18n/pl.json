@@ -269,5 +269,15 @@
   "editor.colors_custom": "Własne kolory",
   "editor.help.style": "Mate: zawsze ciemnoniebieski. Clean: zgodny z motywem Home Assistant. Neon: ciemny z poświatą. App: jasny lub ciemny, zgodny z Home Assistant.",
   "editor.help.colors_custom": "Wybierz kolory sam. Akcent to kolor wyróżnienia: podświetlone przyciski, linki jak „Wszystkie”, bateria podczas ładowania i ustawienia bez własnego koloru. Tło to karta, powierzchnie to bloki na niej.",
-  "editor.help.animations": "Przesuwający się połysk na pasku baterii podczas ładowania. Domyślnie wyłączony; nie porusza się przy włączonym „ograniczeniu ruchu”."
+  "editor.help.animations": "Przesuwający się połysk na pasku baterii podczas ładowania. Domyślnie wyłączony; nie porusza się przy włączonym „ograniczeniu ruchu”.",
+  "active.title": "Teraz aktywne",
+  "active.none": "Nic nie jest aktywne",
+  "active.climate": "Klimatyzacja {value} °C",
+  "active.climate_plain": "Klimatyzacja włączona",
+  "active.fan": "Wentylator {value}",
+  "active.vent_driver": "Wentylacja fotela kierowcy {value}",
+  "active.vent_passenger": "Wentylacja fotela pasażera {value}",
+  "active.tap_off": "Dotknij, aby wyłączyć",
+  "charges.limit_label": "Limit ładowania",
+  "editor.block.active": "Teraz aktywne"
 }

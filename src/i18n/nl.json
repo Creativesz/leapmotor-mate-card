@@ -269,5 +269,15 @@
   "editor.colors_custom": "Eigen kleuren",
   "editor.help.style": "Mate: altijd donkerblauw. Clean: volgt je Home Assistant-thema. Neon: donker met een gloed. App: licht of donker, volgt Home Assistant.",
   "editor.help.colors_custom": "Kies de kleuren zelf. Accent is de opvalkleur: de verlichte knoppen, links zoals \"Alle\", de accu tijdens het laden en presets zonder eigen kleur. Achtergrond is de kaart, vlakken zijn de blokken erop.",
-  "editor.help.animations": "Een bewegende glans over de accubalk terwijl de auto laadt. Standaard uit; hij beweegt nooit bij wie \"minder beweging\" heeft aanstaan."
+  "editor.help.animations": "Een bewegende glans over de accubalk terwijl de auto laadt. Standaard uit; hij beweegt nooit bij wie \"minder beweging\" heeft aanstaan.",
+  "active.title": "Nu actief",
+  "active.none": "Niets actief",
+  "active.climate": "Klimaat {value} °C",
+  "active.climate_plain": "Klimaat aan",
+  "active.fan": "Ventilator {value}",
+  "active.vent_driver": "Stoelventilatie bestuurder {value}",
+  "active.vent_passenger": "Stoelventilatie passagier {value}",
+  "active.tap_off": "Tik om uit te zetten",
+  "charges.limit_label": "Laadlimiet",
+  "editor.block.active": "Nu actief"
 }

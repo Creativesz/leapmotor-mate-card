@@ -7,6 +7,8 @@ import './ui/blocks/car';
 import './ui/blocks/location';
 import './ui/blocks/presets';
 import './ui/blocks/quick-actions';
+import './ui/blocks/active';
+import './ui/blocks/charge-limit';
 import './ui/blocks/trips';
 import './ui/blocks/charges';
 import './ui/blocks/v2l';

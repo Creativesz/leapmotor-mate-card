@@ -269,5 +269,15 @@
   "editor.colors_custom": "Colori personali",
   "editor.help.style": "Mate: sempre blu scuro. Clean: segue il tema di Home Assistant. Neon: scuro con bagliore. App: chiaro o scuro, segue Home Assistant.",
   "editor.help.colors_custom": "Scegli tu i colori. L’accento è il colore di risalto: pulsanti accesi, link come «Tutti», la batteria in carica e le preimpostazioni senza colore proprio. Sfondo è la scheda, superfici sono i blocchi sopra.",
-  "editor.help.animations": "Un riflesso in movimento sulla barra della batteria durante la ricarica. Spento di default; non si muove mai con «riduci movimento» attivo."
+  "editor.help.animations": "Un riflesso in movimento sulla barra della batteria durante la ricarica. Spento di default; non si muove mai con «riduci movimento» attivo.",
+  "active.title": "Attivo ora",
+  "active.none": "Niente di attivo",
+  "active.climate": "Clima {value} °C",
+  "active.climate_plain": "Clima acceso",
+  "active.fan": "Ventola {value}",
+  "active.vent_driver": "Ventilazione sedile guidatore {value}",
+  "active.vent_passenger": "Ventilazione sedile passeggero {value}",
+  "active.tap_off": "Tocca per spegnere",
+  "charges.limit_label": "Limite di ricarica",
+  "editor.block.active": "Attivo ora"
 }

@@ -158,6 +158,7 @@ const variants: {
       image: '/dev/b05.png' /* not in git: the picture your own Mate serves */,
       name: 'B05',
     },
+    states: { climate: 'on', fan_level: '3', seat_heating_driver: '2', steering_wheel_heat: '1' },
   },
   {
     caption: 'Mate with the drawing',

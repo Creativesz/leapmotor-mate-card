@@ -269,5 +269,15 @@
   "editor.colors_custom": "Own colours",
   "editor.help.style": "Mate: always dark blue. Clean: follows your Home Assistant theme. Neon: dark with a glow. App: light or dark, follows Home Assistant.",
   "editor.help.colors_custom": "Choose the colours yourself. Accent is the highlight colour: the lit buttons, links such as \"All\", the battery while charging and presets without their own colour. Background is the card, panels are the blocks on it.",
-  "editor.help.animations": "A moving shine over the battery bar while the car is charging. Off by default; it never moves for people who have reduced motion turned on."
+  "editor.help.animations": "A moving shine over the battery bar while the car is charging. Off by default; it never moves for people who have reduced motion turned on.",
+  "active.title": "Active now",
+  "active.none": "Nothing active",
+  "active.climate": "Climate {value} °C",
+  "active.climate_plain": "Climate on",
+  "active.fan": "Fan {value}",
+  "active.vent_driver": "Driver seat ventilation {value}",
+  "active.vent_passenger": "Passenger seat ventilation {value}",
+  "active.tap_off": "Tap to switch off",
+  "charges.limit_label": "Charge limit",
+  "editor.block.active": "Active now"
 }

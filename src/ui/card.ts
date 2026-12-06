@@ -3,6 +3,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import type { BlockName, HomeAssistant, LmcConfig } from '../types';
 import { resolveVehicle, type VehicleEntities } from '../core/resolve';
+import { hasActiveSources } from '../core/active';
 import { DEFAULT_STYLE, styleVars } from '../core/styles';
 import { t, withLanguage } from '../core/i18n';
 import type { ConfirmDetail, LmcConfirmDialog } from './confirm-dialog';
@@ -12,6 +13,7 @@ export const ALL_BLOCKS: BlockName[] = [
   'header',
   'status',
   'car',
+  'active',
   'quick_actions',
   'presets',
   'charges',
@@ -29,6 +31,7 @@ const BLOCK_PART: Record<BlockName, [Panel, string]> = {
   header: ['battery', 'lmc-header'],
   status: ['battery', 'lmc-status'],
   car: ['car', 'lmc-car'],
+  active: ['car', 'lmc-active'],
   quick_actions: ['car', 'lmc-quick-actions'],
   presets: ['car', 'lmc-presets'],
   charges: ['history', 'lmc-charges'],
@@ -44,6 +47,7 @@ const BLOCK_SIZE: Record<BlockName, number> = {
   header: 4,
   status: 6,
   car: 5,
+  active: 2,
   quick_actions: 3,
   presets: 1,
   charges: 5,
@@ -140,6 +144,7 @@ export class LeapmotorMateCard extends LitElement {
     // No presets key means the defaults; an empty list means the user removed them all.
     if (b === 'presets') return this._config?.presets?.length !== 0;
     if (b === 'location') return !!ents.location;
+    if (b === 'active') return hasActiveSources(ents);
     if (b === 'v2l') return !!(ents.v2l_active ?? ents.v2l_power ?? ents.v2l_session_energy);
     return true;
   }

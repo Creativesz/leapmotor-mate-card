@@ -269,5 +269,15 @@
   "editor.colors_custom": "Vlastite boje",
   "editor.help.style": "Mate: uvijek tamnoplava. Clean: prati tvoju temu Home Assistanta. Neon: tamna sa sjajem. App: svijetla ili tamna, prati Home Assistant.",
   "editor.help.colors_custom": "Sami odaberite boje. Naglasak je boja isticanja: upaljeni gumbi, poveznice poput „Sve”, baterija tijekom punjenja i predlošci bez vlastite boje. Pozadina je kartica, plohe su blokovi na njoj.",
-  "editor.help.animations": "Pokretni sjaj preko trake baterije dok se auto puni. Zadano isključeno; nikad se ne miče ako je uključeno „smanji pokrete”."
+  "editor.help.animations": "Pokretni sjaj preko trake baterije dok se auto puni. Zadano isključeno; nikad se ne miče ako je uključeno „smanji pokrete”.",
+  "active.title": "Trenutno aktivno",
+  "active.none": "Ništa nije aktivno",
+  "active.climate": "Klima {value} °C",
+  "active.climate_plain": "Klima uključena",
+  "active.fan": "Ventilator {value}",
+  "active.vent_driver": "Ventilacija sjedala vozača {value}",
+  "active.vent_passenger": "Ventilacija sjedala suvozača {value}",
+  "active.tap_off": "Dodirnite za isključivanje",
+  "charges.limit_label": "Granica punjenja",
+  "editor.block.active": "Trenutno aktivno"
 }

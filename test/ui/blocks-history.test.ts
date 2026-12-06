@@ -219,7 +219,7 @@ describe('lmc-charges', () => {
     expect(live(el)!.querySelector('.line')!.textContent!.trim()).toBe(
       'Charging at 7.2 kW, full in 1 hr 35 min',
     );
-    expect(live(el)!.textContent).toContain('Charge limit 90 %');
+    expect(el.shadowRoot!.querySelector<HTMLElement>('lmc-charge-limit')).not.toBeNull();
     document.body.innerHTML = '';
     hass.locale = { language: 'nl' };
     expect(

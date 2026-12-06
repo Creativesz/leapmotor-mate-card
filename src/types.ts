@@ -6,6 +6,7 @@ export type BlockName =
   | 'location'
   | 'presets'
   | 'quick_actions'
+  | 'active'
   | 'trips'
   | 'charges'
   | 'v2l';
