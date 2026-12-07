@@ -159,7 +159,8 @@ describe('lmc-trips', () => {
       .mockReturnValueOnce(new Promise((r) => (answer = r)))
       .mockResolvedValue({});
     const el = await mount('lmc-trips', hass);
-    expect(fetches(hass)).toBe(1);
+    // The Mate lookup is asked first, so the history request follows a few ticks later.
+    await vi.waitFor(() => expect(fetches(hass)).toBe(1));
     await reconnect(el, hass);
     await vi.waitFor(() => expect(fetches(hass)).toBe(2));
     answer(wsResponse(HOME_TO_WORK, tripAt)); // late result of the dropped fetch is ignored

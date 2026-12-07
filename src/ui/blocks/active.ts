@@ -99,9 +99,14 @@ export class LmcActive extends LitElement {
   static styles = [
     blockStyles,
     css`
+      .title,
+      .none {
+        text-align: center;
+      }
       .chips {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 8px;
       }
       .chip {

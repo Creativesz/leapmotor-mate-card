@@ -1,5 +1,6 @@
 import type { HomeAssistant } from '../types';
 import { mateIngressBase } from './mate-image';
+import type { ChargeSession } from './charges';
 import type { Trip } from './trips';
 
 /** RFC 4180 rows: quoted fields may hold commas, quotes ("") and line breaks. */
@@ -96,17 +97,66 @@ export function withShown(trip: Trip, shown: number | null): Trip {
 }
 
 /**
- * Mate's own trips, or null when the add-on cannot be reached (then the card detects trips itself).
- * `first` trips also get Mate's parked energy taken off, as Mate shows them.
+ * Charges as the Mate add-on records them (`api/export/charges.csv`), newest first, including the
+ * ones typed in by hand. Those carry only date and kWh, so the rest stays null.
  */
-export async function fetchMateTrips(hass: HomeAssistant, first: number): Promise<Trip[] | null> {
+export function parseMateCharges(csv: string): ChargeSession[] {
+  const [head, ...rows] = parseCsv(csv);
+  if (!head?.includes('started_at')) return [];
+  const col = (r: string[], k: string) => r[head.indexOf(k)];
+  const charges: ChargeSession[] = [];
+  for (const r of rows) {
+    const start = Date.parse(col(r, 'started_at'));
+    if (!Number.isFinite(start)) continue;
+    const end = Date.parse(col(r, 'ended_at'));
+    const kwh = numOrNull(col(r, 'energy_added_kwh'));
+    const durationMin = numOrNull(col(r, 'duration_min')) ?? 0;
+    charges.push({
+      start,
+      end: Number.isFinite(end) ? end : start,
+      durationMin,
+      socFrom: numOrNull(col(r, 'start_soc')),
+      socTo: numOrNull(col(r, 'end_soc')),
+      peakKw: numOrNull(col(r, 'max_power_kw')),
+      avgKw: kwh !== null && durationMin > 0 ? kwh / (durationMin / 60) : null,
+      kwhAdded: kwh,
+      kwhFromSoc: null,
+      place: col(r, 'place') || col(r, 'charge_type') || null,
+      ongoing: false,
+      measured: true,
+    });
+  }
+  return charges.sort((a, b) => b.start - a.start);
+}
+
+async function mateGet(hass: HomeAssistant) {
   const base = await mateIngressBase(hass);
   if (!base) return null;
-  const get = async (path: string) => {
+  return async (path: string) => {
     const r = await fetch(`${base}${path}`, { credentials: 'same-origin' });
     if (!r.ok) throw new Error(String(r.status));
     return r.text();
   };
+}
+
+/** Mate's own charges, or null when the add-on cannot be reached. */
+export async function fetchMateCharges(hass: HomeAssistant): Promise<ChargeSession[] | null> {
+  const get = await mateGet(hass);
+  if (!get) return null;
+  try {
+    return parseMateCharges(await get('api/export/charges.csv'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mate's own trips, or null when the add-on cannot be reached (then the card detects trips itself).
+ * `first` trips also get Mate's parked energy taken off, as Mate shows them.
+ */
+export async function fetchMateTrips(hass: HomeAssistant, first: number): Promise<Trip[] | null> {
+  const get = await mateGet(hass);
+  if (!get) return null;
   try {
     const trips = parseMateTrips(await get('api/export/trips.csv'));
     // shortcut: Mate's parked-free figure is only on its trip page, not in the export; read it there

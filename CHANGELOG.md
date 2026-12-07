@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.1
+
+- **Last charge** now comes from the Mate add-on when the card can reach it, so charges you added by
+  hand in Mate show up too. A hand-added charge shows its date and kWh; battery level and power are
+  left out when Mate has none. Without the add-on (or for users who are not an administrator) the
+  card works charges out from the history, as before.
+- **Active now** is centred, like the buttons around it.
+
 ## v0.9.0
 
 - New block **Active now**: one row of chips with only what is switched on right now: climate with

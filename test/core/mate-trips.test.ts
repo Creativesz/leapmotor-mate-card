@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseMateTrips, shownConsumption, withShown } from '../../src/core/mate-trips';
+import {
+  parseMateTrips,
+  shownConsumption,
+  withShown,
+  parseMateCharges,
+} from '../../src/core/mate-trips';
 
 const CSV = [
   'id,started_at,ended_at,distance_km,start_soc,end_soc,duration_min,efficiency_kwh_100km,energy_kwh,merged_into_id,note,start_place,end_place',
@@ -46,5 +51,37 @@ describe("Mate's own trips", () => {
     const trip = parseMateTrips(CSV)[0];
     expect(withShown(trip, shownConsumption('<p>nothing here</p>'))).toBe(trip);
     expect(withShown(trip, 99)).toBe(trip);
+  });
+});
+
+describe('parseMateCharges', () => {
+  const csv = [
+    'id,started_at,ended_at,energy_added_kwh,duration_min,max_power_kw,start_soc,end_soc,charge_type,manual_entry,place',
+    '1,2026-12-05T18:00:00+01:00,2026-12-05T20:00:00+01:00,14,120,11,40,60,AC,0,"Thuis, oprit"',
+    '2,2026-12-06T12:00:00+01:00,2026-12-06T12:00:00+01:00,30.5,,,,,DC,1,',
+  ].join('\n');
+
+  it('reads measured and hand-typed charges, newest first', () => {
+    const [manual, home] = parseMateCharges(csv);
+    expect(manual).toMatchObject({
+      kwhAdded: 30.5,
+      socFrom: null,
+      avgKw: null,
+      peakKw: null,
+      place: 'DC',
+      measured: true,
+    });
+    expect(home).toMatchObject({
+      kwhAdded: 14,
+      avgKw: 7,
+      peakKw: 11,
+      socFrom: 40,
+      socTo: 60,
+      place: 'Thuis, oprit',
+    });
+  });
+
+  it('is empty for an empty export', () => {
+    expect(parseMateCharges('')).toEqual([]);
   });
 });

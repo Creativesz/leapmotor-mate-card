@@ -14,6 +14,8 @@ export interface ChargeSession {
   kwhFromSoc: number | null;
   place: string | null;
   ongoing: boolean;
+  /** From the Mate add-on: recorded values, no capacity estimate. */
+  measured?: boolean;
 }
 
 export interface ChargeOptions {

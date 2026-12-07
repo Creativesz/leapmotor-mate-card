@@ -4,8 +4,9 @@ import { isStale, num, str, type VehicleEntities } from '../../core/resolve';
 import type { LogicalKey } from '../../core/keys';
 import type { Series } from '../../core/history';
 import { detectCharges, type ChargeSession } from '../../core/charges';
+import { fetchMateCharges } from '../../core/mate-trips';
 import { t } from '../../core/i18n';
-import { dateTimeText, fmt, hoursMinutes, moreInfo } from './format';
+import { DASH, dateTimeText, fmt, hoursMinutes, moreInfo } from './format';
 import { HistoryBlock, numOrDash, place, type Capacity } from './history-block';
 
 const chevron = svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none"
@@ -22,6 +23,10 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
 
   protected detect(series: Series, ents: VehicleEntities, capacity: Capacity) {
     return detectCharges(series, ents, { capacity });
+  }
+
+  protected external(hass: HomeAssistant) {
+    return fetchMateCharges(hass);
   }
 
   protected renderTitle(hass: HomeAssistant, ents: VehicleEntities) {
@@ -75,7 +80,7 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
   ) {
     const kwh = r.kwhAdded ?? r.kwhFromSoc;
     return html`<div class="main">
-        <span class="where">${place(hass, ents, r.place)}</span>
+        <span class="where">${r.measured ? (r.place ?? DASH) : place(hass, ents, r.place)}</span>
         <span class="fig">${kwh === null ? '' : '+'}${numOrDash(hass, kwh, 1)} kWh</span>
       </div>
       <div class="sub">
@@ -85,14 +90,25 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
           }</span
         >
         <span class="details">
-          <span>${numOrDash(hass, r.socFrom, 0)} → ${numOrDash(hass, r.socTo, 0)} %</span>
-          <span
-            >${t(hass, 'charges.power', {
-              avg: numOrDash(hass, r.avgKw, 1),
-              peak: numOrDash(hass, r.peakKw, 1),
-            })}</span
-          >
-          ${estimate}
+          ${
+            // A charge typed into Mate by hand has no SoC or power: leave those out.
+            r.socFrom === null && r.socTo === null
+              ? nothing
+              : html`<span
+                  >${numOrDash(hass, r.socFrom, 0)} → ${numOrDash(hass, r.socTo, 0)} %</span
+                >`
+          }
+          ${
+            r.avgKw === null && r.peakKw === null
+              ? nothing
+              : html`<span
+                  >${t(hass, 'charges.power', {
+                    avg: numOrDash(hass, r.avgKw, 1),
+                    peak: numOrDash(hass, r.peakKw, 1),
+                  })}</span
+                >`
+          }
+          ${r.measured ? nothing : estimate}
         </span>
       </div>`;
   }
