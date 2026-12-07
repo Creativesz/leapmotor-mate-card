@@ -5,7 +5,8 @@ import type { BlockName, HomeAssistant, LmcConfig } from '../types';
 import { resolveVehicle, type VehicleEntities } from '../core/resolve';
 import { hasActiveSources } from '../core/active';
 import { DEFAULT_STYLE, styleVars } from '../core/styles';
-import { t, withLanguage } from '../core/i18n';
+import { t } from '../core/i18n';
+import { withOptions } from '../core/units';
 import type { ConfirmDetail, LmcConfirmDialog } from './confirm-dialog';
 
 /** Every block, in the default order; V2L is opt-in (few owners use it). */
@@ -19,6 +20,7 @@ export const ALL_BLOCKS: BlockName[] = [
   'charges',
   'v2l',
   'trips',
+  'month',
   'location',
 ];
 export const DEFAULT_BLOCKS: BlockName[] = ALL_BLOCKS.filter((b) => b !== 'v2l');
@@ -37,6 +39,7 @@ const BLOCK_PART: Record<BlockName, [Panel, string]> = {
   charges: ['history', 'lmc-charges'],
   v2l: ['history', 'lmc-v2l'],
   trips: ['history', 'lmc-trips'],
+  month: ['history', 'lmc-month'],
   location: ['location', 'lmc-location'],
 };
 
@@ -53,6 +56,7 @@ const BLOCK_SIZE: Record<BlockName, number> = {
   charges: 5,
   v2l: 1,
   trips: 5,
+  month: 3,
   location: 4,
 };
 
@@ -153,7 +157,7 @@ export class LeapmotorMateCard extends LitElement {
     const config = this._config;
     if (!config) return html``;
     if (!this.hass) return html`<ha-card>${config.name ?? 'Leapmotor'}</ha-card>`;
-    const hass = withLanguage(this.hass, config.language);
+    const hass = withOptions(this.hass, config);
     const vars = styleMap(styleVars(config, hass.themes?.darkMode ?? false));
     const res = resolveVehicle(hass, config);
     if (!res.ok) {

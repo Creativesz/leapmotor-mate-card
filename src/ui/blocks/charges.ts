@@ -6,7 +6,7 @@ import type { Series } from '../../core/history';
 import { detectCharges, type ChargeSession } from '../../core/charges';
 import { fetchMateCharges } from '../../core/mate-trips';
 import { t } from '../../core/i18n';
-import { DASH, dateTimeText, fmt, hoursMinutes, moreInfo } from './format';
+import { DASH, dateTimeText, fmt, hoursMinutes, money, moreInfo } from './format';
 import { HistoryBlock, numOrDash, place, type Capacity } from './history-block';
 
 const chevron = svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none"
@@ -108,6 +108,7 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
                   })}</span
                 >`
           }
+          ${r.cost === null || r.cost === undefined ? nothing : html`<span>${money(hass, r.cost)}</span>`}
           ${r.measured ? nothing : estimate}
         </span>
       </div>`;

@@ -124,6 +124,7 @@ export function parseMateCharges(csv: string): ChargeSession[] {
       place: col(r, 'place') || col(r, 'charge_type') || null,
       ongoing: false,
       measured: true,
+      cost: numOrNull(col(r, 'cost')),
     });
   }
   return charges.sort((a, b) => b.start - a.start);
@@ -173,4 +174,35 @@ export async function fetchMateTrips(hass: HomeAssistant, first: number): Promis
   } catch {
     return null;
   }
+}
+
+export interface ChargeWindow {
+  start: string;
+  /** Empty on cars that only take a start time (T03). */
+  end: string;
+}
+
+/** The car's charging plan as Mate returns it, or null when none is switched on. */
+export function parseSchedule(json: string): ChargeWindow | null {
+  const s = JSON.parse(json) as Record<string, unknown>;
+  const clock = (v: unknown) => (typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v) ? v : '');
+  const start = clock(s.starttime);
+  const end = clock(s.endtime);
+  // Start equal to end (00:00 – 00:00) is the cloud's "nothing set".
+  return Number(s.chargeEnable) && start && start !== end ? { start, end } : null;
+}
+
+/** Mate reads the plan from the Leapmotor cloud, so ask no more often than it does itself. */
+const SCHEDULE_MS = 30 * 60_000;
+let schedule: { at: number; value: Promise<ChargeWindow | null> } | undefined;
+
+export function fetchMateSchedule(hass: HomeAssistant): Promise<ChargeWindow | null> {
+  if (!schedule || Date.now() - schedule.at >= SCHEDULE_MS)
+    schedule = {
+      at: Date.now(),
+      value: mateGet(hass)
+        .then(async (get) => (get ? parseSchedule(await get('api/charge-schedule')) : null))
+        .catch(() => null),
+    };
+  return schedule.value;
 }

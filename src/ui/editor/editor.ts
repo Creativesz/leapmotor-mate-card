@@ -37,6 +37,12 @@ const STYLE_VAR = {
 };
 /** Explanations under the fields that are not obvious. */
 const HELP = ['style', 'colors_custom', 'animations'];
+const DATE_LOCALES = ['nl-NL', 'de-DE', 'en-GB', 'en-US', 'sv-SE'];
+const dateSample = (locale: string) =>
+  new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
+    new Date(2026, 11, 31, 14, 5),
+  );
+
 const PLAIN_KEYS = [
   'device',
   'name',
@@ -48,6 +54,8 @@ const PLAIN_KEYS = [
   'charges_count',
   'animations',
   'language',
+  'units',
+  'date_format',
 ] as const;
 type ImageMode = 'mate' | 'drawing' | 'url';
 const imageMode = (img?: string): ImageMode =>
@@ -90,6 +98,32 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
             options: [
               { value: 'auto', label: t(hass, 'editor.language_auto') },
               ...Object.entries(LANGUAGES).map(([value, l]) => ({ value, label: l.name })),
+            ],
+          },
+        },
+      },
+      {
+        name: 'units',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: ['auto', 'metric', 'imperial'].map((value) => ({
+              value,
+              label: t(hass, `editor.units_${value}`),
+            })),
+          },
+        },
+      },
+      {
+        name: 'date_format',
+        selector: {
+          select: {
+            mode: 'dropdown',
+            custom_value: true,
+            // Each choice shows what it looks like, so it needs no name.
+            options: [
+              { value: 'auto', label: t(hass, 'editor.date_auto') },
+              ...DATE_LOCALES.map((value) => ({ value, label: dateSample(value) })),
             ],
           },
         },
@@ -203,6 +237,8 @@ function formData(c: LmcConfig): FormData {
   for (const k of PLAIN_KEYS) d[k] = c[k];
   d.style = c.style ?? DEFAULT_STYLE;
   d.language = c.language ?? 'auto';
+  d.units = c.units ?? 'auto';
+  d.date_format = c.date_format ?? 'auto';
   for (const [k, v] of Object.entries(DEFAULTS)) d[k] ??= v;
   d.model_family = modelFamily(c);
   for (const k of COLOR_KEYS) d[`color_${k}`] = toRgb(c.colors?.[k]);
@@ -291,7 +327,7 @@ export class LeapmotorMateCardEditor extends LitElement {
     const changed = (k: string) => JSON.stringify(v[k]) !== JSON.stringify(before[k]);
     const next: Record<string, unknown> = { ...config };
     for (const k of PLAIN_KEYS) if (changed(k)) next[k] = v[k];
-    if (next.language === 'auto') delete next.language;
+    for (const k of ['language', 'units', 'date_format']) if (next[k] === 'auto') delete next[k];
     if (changed('model_family')) {
       const f = v.model_family as string | undefined;
       // A new model starts on its first battery; the second field then offers the others.

@@ -9,6 +9,8 @@ export interface ActiveItem {
   /** Translation key and its `{state}` / `{level}` / `{temp}` value. */
   label: string;
   value?: string;
+  /** Unit of `value`, when it has one. */
+  unit?: string;
   /** The button that switches it off; absent when the car has no such button. */
   off?: LogicalKey;
   /** Entity that opens on tap when there is no off button. */
@@ -28,6 +30,7 @@ export function activeItems(hass: HomeAssistant, ents: VehicleEntities): ActiveI
       icon: 'mdi:air-conditioner',
       label: temp === null ? 'active.climate_plain' : 'active.climate',
       value: temp === null ? undefined : String(temp),
+      unit: String(hass.states[ents.ac_target ?? '']?.attributes.unit_of_measurement ?? '°C'),
       off: 'a_c_off',
       entity: ents.climate,
     });

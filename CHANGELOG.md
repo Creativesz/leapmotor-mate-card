@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.10.0
+
+- **Charge costs**: each charge shows what it cost, as Mate has it.
+- New block **Per month**: distance, kWh charged, cost and consumption of this month beside the
+  previous one. On by default; needs the Mate add-on (administrators).
+- **Charging plan**: under the charge limit, when the car is set to charge.
+- Tap the battery percentage or the range for its history graph.
+- **Units**: metric (km, °C, bar) or imperial (mi, °F, psi, mi/kWh). Left on automatic it follows
+  Home Assistant.
+- **Date and time**: choose the notation yourself, for example Dutch dates with an English Home
+  Assistant. Left on automatic the card now also follows the date order and 12/24 hour clock of
+  your profile.
+
 ## v0.9.1
 
 - **Last charge** now comes from the Mate add-on when the card can reach it, so charges you added by

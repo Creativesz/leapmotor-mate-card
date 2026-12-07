@@ -32,7 +32,7 @@ describe('t', () => {
 
   it('interpolates {name} placeholders', () => {
     expect(t(hassIn('en'), 'error.no_device', { name: 'X' })).toContain('Leapmotor');
-    expect(t(hassIn('en'), 'location.away', { distance: 3 })).toBe('3 km from home');
+    expect(t(hassIn('en'), 'location.away', { distance: '3 km' })).toBe('3 km from home');
   });
 
   it('en.json and nl.json have identical key sets', () => {

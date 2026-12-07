@@ -38,6 +38,7 @@ describe('card shell', () => {
       'lmc-presets',
       'lmc-charges',
       'lmc-trips',
+      'lmc-month',
       'lmc-location',
     ]);
   });
@@ -95,7 +96,9 @@ describe('card shell', () => {
     const hass = fakeHass();
     const card = await mount({ blocks: ['status'] }, hass);
     const el = card.shadowRoot!.querySelector('lmc-status') as unknown as Record<string, unknown>;
-    expect(el.hass).toBe(hass);
+    // The card's own copy, with its units and date notation added.
+    expect((el.hass as typeof hass).states).toBe(hass.states);
+    expect((el.hass as typeof hass).lmc?.units).toBe('metric');
     expect(el.config).toMatchObject({ blocks: ['status'] });
     expect((el.ents as Record<string, string>).battery).toBe(
       'sensor.leapmotor_mate_123456_battery',

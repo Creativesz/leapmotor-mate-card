@@ -3,7 +3,8 @@ import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { num, str, type VehicleEntities } from '../../core/resolve';
 import { t } from '../../core/i18n';
-import { DASH, blockStyles, fmt, numText, statusKey } from './format';
+import { DASH, blockStyles, fmt, moreInfo, numText, reading, statusKey } from './format';
+import { convert } from '../../core/units';
 
 const unitOf = (hass: HomeAssistant, id: string | undefined) => {
   const u = id ? hass.states[id]?.attributes.unit_of_measurement : undefined;
@@ -12,11 +13,10 @@ const unitOf = (hass: HomeAssistant, id: string | undefined) => {
 
 /** Big number with its unit, split so the unit can be set smaller. */
 function figure(hass: HomeAssistant, id: string | undefined) {
-  const n = num(hass, id);
-  if (n === null) return html`<span class="n">${DASH}</span>`;
-  const unit = unitOf(hass, id);
-  return html`<span class="n">${numText(hass, n, 0)}</span>${
-      unit ? html`<span class="u">${unit}</span>` : nothing
+  const r = reading(hass, id, 0);
+  if (!r) return html`<span class="n">${DASH}</span>`;
+  return html`<span class="n">${r.text}</span>${
+      r.unit ? html`<span class="u">${r.unit}</span>` : nothing
     }`;
 }
 
@@ -60,34 +60,37 @@ export class LmcHeader extends LitElement {
       <div class="hero">
         <div>
           <div class="label">${t(hass, 'tile.battery')}</div>
-          <span
+          <button
             class="battery"
-            role="img"
+            @click=${() => ents.battery && moreInfo(this, ents.battery)}
             aria-label="${t(hass, 'tile.battery')}: ${battery === null ? DASH : `${Math.round(battery)}%`}"
-            >${
+          >
+            ${
               battery === null
                 ? html`<span class="n">${DASH}</span>`
                 : html`<span class="n">${numText(hass, Math.round(battery), 0)}</span
                     ><span class="u">%</span>`
-            }</span
-          >
+            }
+          </button>
         </div>
         ${
           ents.range
             ? html`<div class="end">
                 <div class="label">${t(hass, 'tile.range')}</div>
-                <span
+                <button
                   class="range"
-                  role="img"
+                  @click=${() => moreInfo(this, ents.range!)}
                   aria-label="${t(hass, 'tile.range')}: ${fmt(hass, ents.range, 0)}"
-                  >${figure(hass, ents.range)}</span
                 >
+                  ${figure(hass, ents.range)}
+                </button>
                 ${
                   full === null
                     ? nothing
                     : html`<div class="full">
                         ${t(hass, 'header.at_full')}
-                        <b>${numText(hass, full, 0)}</b> ${unitOf(hass, ents.range)}
+                        <b>${numText(hass, convert(hass, full, unitOf(hass, ents.range))[0], 0)}</b>
+                        ${convert(hass, full, unitOf(hass, ents.range))[1]}
                       </div>`
                 }
               </div>`
@@ -162,6 +165,10 @@ export class LmcHeader extends LitElement {
         font-size: 2.25em;
         font-weight: 700;
         letter-spacing: -0.02em;
+      }
+      /* Tap for the history graph. */
+      .range {
+        margin-left: auto;
       }
       .battery {
         color: var(--level);

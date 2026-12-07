@@ -2,6 +2,7 @@ import { css } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { num, str, type VehicleEntities } from '../../core/resolve';
 import { t } from '../../core/i18n';
+import { convert } from '../../core/units';
 import type { ConfirmDetail } from '../confirm-dialog';
 
 export const DASH = '–';
@@ -14,13 +15,29 @@ export function numText(hass: HomeAssistant, n: number, digits: number): string 
   }).format(n);
 }
 
-/** Numeric state with its unit, or an en dash when missing/unknown/unavailable. */
-export function fmt(hass: HomeAssistant, id: string | undefined, digits: number): string {
+/** Numeric state in the card's units, or null when missing/unknown/unavailable. */
+export function reading(hass: HomeAssistant, id: string | undefined, digits: number) {
   const n = num(hass, id);
-  if (n === null) return DASH;
-  const unit = hass.states[id!]?.attributes.unit_of_measurement;
-  const text = numText(hass, n, digits);
-  return typeof unit === 'string' && unit ? `${text} ${unit}` : text;
+  if (n === null) return null;
+  const raw = hass.states[id!]?.attributes.unit_of_measurement;
+  const [value, unit] = convert(hass, n, typeof raw === 'string' ? raw : '');
+  // Whole numbers read better in psi and °F.
+  return { text: numText(hass, value, unit === 'psi' || unit === '°F' ? 0 : digits), unit };
+}
+
+/** The reading with its unit, or an en dash. */
+export function fmt(hass: HomeAssistant, id: string | undefined, digits: number): string {
+  const r = reading(hass, id, digits);
+  if (!r) return DASH;
+  return r.unit ? `${r.text} ${r.unit}` : r.text;
+}
+
+/** An amount in Home Assistant's currency. */
+export function money(hass: HomeAssistant, n: number): string {
+  return new Intl.NumberFormat(hass.locale?.language ?? hass.language, {
+    style: 'currency',
+    currency: hass.config?.currency || 'EUR',
+  }).format(n);
 }
 
 export function moreInfo(el: HTMLElement, entityId: string): void {
@@ -45,9 +62,10 @@ export function confirm(el: HTMLElement, text: string): Promise<boolean> {
 /** Short date and time in the user's locale and HA's time zone setting. */
 export function dateTimeText(hass: HomeAssistant, ms: number): string {
   const timeZone = hass.locale?.time_zone === 'server' ? hass.config?.time_zone : undefined;
-  return new Intl.DateTimeFormat(hass.locale?.language ?? hass.language, {
+  return new Intl.DateTimeFormat(hass.lmc?.dateLocale ?? hass.locale?.language ?? hass.language, {
     dateStyle: 'short',
     timeStyle: 'short',
+    hour12: hass.lmc?.hour12,
     timeZone,
   }).format(ms);
 }

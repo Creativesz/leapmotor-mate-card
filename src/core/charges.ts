@@ -16,6 +16,8 @@ export interface ChargeSession {
   ongoing: boolean;
   /** From the Mate add-on: recorded values, no capacity estimate. */
   measured?: boolean;
+  /** As Mate has it; in Home Assistant's currency. */
+  cost?: number | null;
 }
 
 export interface ChargeOptions {

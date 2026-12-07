@@ -6,6 +6,7 @@ import type { Series } from '../../core/history';
 import { detectTrips, type Trip } from '../../core/trips';
 import { fetchMateTrips } from '../../core/mate-trips';
 import { t } from '../../core/i18n';
+import { MILES_PER_KM, convert, efficiency } from '../../core/units';
 import { DASH, dateTimeText, numText } from './format';
 import { HistoryBlock, durationText, place, type Capacity } from './history-block';
 
@@ -18,7 +19,18 @@ export class LmcTrips extends HistoryBlock<Trip> {
   }
 
   protected detect(series: Series, ents: VehicleEntities, capacity: Capacity) {
-    return detectTrips(series, ents, { capacity });
+    const trips = detectTrips(series, ents, { capacity });
+    // The history is in the odometer's own unit; trips are kept in km.
+    const id = ents.odometer;
+    if (!id || this.hass?.states[id]?.attributes.unit_of_measurement !== 'mi') return trips;
+    return trips.map((r) => ({
+      ...r,
+      distanceKm: r.distanceKm / MILES_PER_KM,
+      consumption: r.consumption && {
+        ...r.consumption,
+        value: r.consumption.value * MILES_PER_KM,
+      },
+    }));
   }
 
   protected external(hass: HomeAssistant) {
@@ -31,10 +43,11 @@ export class LmcTrips extends HistoryBlock<Trip> {
     r: Trip,
     estimate: TemplateResult,
   ) {
-    const c = r.consumption;
+    const [distance, unit] = convert(hass, r.distanceKm, 'km');
+    const c = r.consumption && efficiency(hass, r.consumption);
     return html`<div class="main">
         <span class="where">${place(hass, ents, r.from)} → ${place(hass, ents, r.to)}</span>
-        <span class="fig">${numText(hass, r.distanceKm, 1)} km</span>
+        <span class="fig">${numText(hass, distance, 1)} ${unit}</span>
       </div>
       <div class="sub">
         <span class="when"

@@ -3,6 +3,7 @@ import type { HomeAssistant, LmcConfig } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
 import { activeItems, type ActiveItem } from '../../core/active';
 import { t } from '../../core/i18n';
+import { convert } from '../../core/units';
 import { blockStyles, moreInfo, numText } from './format';
 
 /** The car's heating needs a minute to confirm, so a tapped chip stays dimmed for at most this long. */
@@ -58,10 +59,12 @@ export class LmcActive extends LitElement {
   }
 
   private _text(hass: HomeAssistant, item: ActiveItem): string {
-    const value = item.value ?? t(hass, 'step.on');
+    let shown = item.value ?? t(hass, 'step.on');
     const n = Number(item.value);
-    const shown =
-      item.value !== undefined && Number.isFinite(n) ? numText(hass, n, n % 1 ? 1 : 0) : value;
+    if (item.value !== undefined && Number.isFinite(n)) {
+      const [value, unit] = item.unit ? convert(hass, n, item.unit) : [n, ''];
+      shown = `${numText(hass, value, value % 1 && unit !== '°F' ? 1 : 0)} ${unit}`.trim();
+    }
     return t(hass, item.label, { state: shown, value: shown });
   }
 

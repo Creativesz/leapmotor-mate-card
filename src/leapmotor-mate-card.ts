@@ -12,6 +12,7 @@ import './ui/blocks/charge-limit';
 import './ui/blocks/trips';
 import './ui/blocks/charges';
 import './ui/blocks/v2l';
+import './ui/blocks/month';
 import './ui/editor/editor';
 
 if (!customElements.get('leapmotor-mate-card')) {

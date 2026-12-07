@@ -235,6 +235,7 @@ describe('leapmotor-mate-card-editor', () => {
       'status',
       'charges',
       'trips',
+      'month',
       'location',
     ]);
   });
@@ -245,6 +246,7 @@ describe('leapmotor-mate-card-editor', () => {
     expect([...root.querySelectorAll('[data-id]')].map((r) => r.getAttribute('data-id'))).toEqual([
       'charges',
       'trips',
+      'month',
       'v2l',
     ]);
     move(sortable, 1, 0);
@@ -257,6 +259,7 @@ describe('leapmotor-mate-card-editor', () => {
       'presets',
       'trips',
       'charges',
+      'month',
       'location',
     ]);
   });
@@ -294,6 +297,7 @@ describe('leapmotor-mate-card-editor', () => {
         'presets',
         'charges',
         'trips',
+        'month',
         'location',
       ],
     );
@@ -331,6 +335,7 @@ describe('leapmotor-mate-card-editor', () => {
       'quick_actions',
       'presets',
       'charges',
+      'month',
       'location',
     ]);
     el.setConfig(last());

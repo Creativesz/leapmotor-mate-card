@@ -7,7 +7,8 @@ import type { LogicalKey } from '../../core/keys';
 import { carColorHex } from '../../core/colors';
 import { mateIngressBase } from '../../core/mate-image';
 import { t } from '../../core/i18n';
-import { DASH, blockStyles, carName, confirm, fmt, moreInfo, numText, statusKey } from './format';
+import { toBar } from '../../core/units';
+import { DASH, blockStyles, carName, confirm, fmt, moreInfo, reading, statusKey } from './format';
 
 const DOORS = ['front_left', 'front_right', 'rear_left', 'rear_right'] as const;
 type Corner = 'fl' | 'fr' | 'rl' | 'rr';
@@ -226,7 +227,8 @@ export class LmcCar extends LitElement {
         const id = ents[`tyre_${c}`];
         if (!id) return nothing;
         const n = num(hass, id);
-        const warn = n !== null && (n < lo || n > hi);
+        const bar = n === null ? null : toBar(n, hass.states[id].attributes.unit_of_measurement);
+        const warn = bar !== null && (bar < lo || bar > hi);
         const label = `${t(hass, `tyre.${c}`)}: ${fmt(hass, id, 2)}${warn ? `, ${t(hass, 'tyre.out_of_range')}` : ''}`;
         return html`<button
           class="tyre ${c} ${warn ? 'warning' : ''}"
@@ -234,7 +236,7 @@ export class LmcCar extends LitElement {
           title=${label}
           @click=${() => moreInfo(this, id)}
         >
-          ${n === null ? DASH : numText(hass, n, 2)}
+          ${reading(hass, id, 2)?.text ?? DASH}
         </button>`;
       })}
       ${

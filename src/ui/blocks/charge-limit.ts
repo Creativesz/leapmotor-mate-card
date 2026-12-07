@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { num, type VehicleEntities } from '../../core/resolve';
 import { t } from '../../core/i18n';
+import { fetchMateSchedule, type ChargeWindow } from '../../core/mate-trips';
 import { blockStyles, numText } from './format';
 
 /** The car confirms a new limit after a minute or so; until then the slider keeps the asked value. */
@@ -15,6 +16,7 @@ export class LmcChargeLimit extends LitElement {
     config: { attribute: false },
     _value: { state: true },
     _status: { state: true },
+    _window: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -24,6 +26,12 @@ export class LmcChargeLimit extends LitElement {
   private _value: number | null = null;
   private _status: '' | 'sent' | 'failed' = '';
   private _timer?: ReturnType<typeof setTimeout>;
+  private _window: ChargeWindow | null = null;
+
+  updated() {
+    // Cached for half an hour, and the same answer does not redraw.
+    if (this.hass) void fetchMateSchedule(this.hass).then((w) => (this._window = w));
+  }
 
   disconnectedCallback() {
     super.disconnectedCallback();
@@ -95,6 +103,19 @@ export class LmcChargeLimit extends LitElement {
               : ''
         }
       </p>
+      ${
+        this._window
+          ? html`<p class="plan">
+              ${
+                this._window.end
+                  ? t(hass, 'charges.schedule', {
+                      window: `${this._window.start} – ${this._window.end}`,
+                    })
+                  : t(hass, 'charges.schedule_from', { time: this._window.start })
+              }
+            </p>`
+          : nothing
+      }
     </div>`;
   }
 
@@ -127,6 +148,11 @@ export class LmcChargeLimit extends LitElement {
         min-height: 1.2em;
         margin: 2px 0 0;
         font-size: 0.75em;
+        color: var(--lmc-c-muted);
+      }
+      .plan {
+        margin: 4px 0 0;
+        font-size: 0.8125em;
         color: var(--lmc-c-muted);
       }
       .note.failed {

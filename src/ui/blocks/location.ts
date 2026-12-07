@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { str, type VehicleEntities } from '../../core/resolve';
 import { t } from '../../core/i18n';
+import { convert } from '../../core/units';
 import { carColorHex } from '../../core/colors';
 import { DEFAULT_STYLE, STYLES } from '../../core/styles';
 import { DASH, blockStyles, moreInfo, numText, placeText } from './format';
@@ -29,7 +30,8 @@ function locationText(hass: HomeAssistant, trackerId: string): string {
   const car = coords(hass.states[trackerId]?.attributes);
   const home = coords(hass.states['zone.home']?.attributes);
   if (!car || !home) return t(hass, 'location.away_plain');
-  return t(hass, 'location.away', { distance: numText(hass, haversineKm(home, car), 1) });
+  const [distance, unit] = convert(hass, haversineKm(home, car), 'km');
+  return t(hass, 'location.away', { distance: `${numText(hass, distance, 1)} ${unit}` });
 }
 
 /** Marker colour for the map card: the car's paint, else the card's accent as the map understands it. */

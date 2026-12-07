@@ -3,7 +3,8 @@ import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig } from '../types';
 import { num, resolveVehicle, str } from '../core/resolve';
 import { DEFAULT_STYLE, styleVars } from '../core/styles';
-import { LANGUAGES, t, withLanguage } from '../core/i18n';
+import { LANGUAGES, t } from '../core/i18n';
+import { convert, withOptions } from '../core/units';
 import { DASH, carName, numText, statusKey } from './blocks/format';
 import { cardSurface } from './card';
 import type { ConfirmDetail, LmcConfirmDialog } from './confirm-dialog';
@@ -33,8 +34,22 @@ export class LeapmotorMateMiniCard extends LitElement {
   static getConfigForm() {
     return {
       computeLabel: (f: { name: string }) =>
-        ({ device: 'Car', name: 'Name', style: 'Style', language: 'Language' })[f.name],
+        ({ device: 'Car', name: 'Name', style: 'Style', language: 'Language', units: 'Units' })[
+          f.name
+        ],
       schema: [
+        {
+          name: 'units',
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: [
+                { value: 'metric', label: 'Metric (km, °C, bar)' },
+                { value: 'imperial', label: 'Imperial (mi, °F, psi)' },
+              ],
+            },
+          },
+        },
         {
           name: 'device',
           selector: { device: { filter: { manufacturer: 'Leapmotor', model: 'Vehicle' } } },
@@ -98,7 +113,7 @@ export class LeapmotorMateMiniCard extends LitElement {
     const config = this._config;
     if (!config) return html``;
     if (!this.hass) return html`<ha-card>${config.name ?? 'Leapmotor'}</ha-card>`;
-    const hass = withLanguage(this.hass, config.language);
+    const hass = withOptions(this.hass, config);
     const full = { ...config, type: 'custom:leapmotor-mate-card' } as LmcConfig;
     const vars = styleMap(
       styleVars({ ...full, style: config.style ?? DEFAULT_STYLE }, hass.themes?.darkMode ?? false),
@@ -136,7 +151,9 @@ export class LeapmotorMateMiniCard extends LitElement {
             ${
               range !== null
                 ? html`<span class="range"
-                    >${numText(hass, range, 0)}<small> ${rangeUnit ?? 'km'}</small></span
+                    >${numText(hass, convert(hass, range, String(rangeUnit ?? 'km'))[0], 0)}<small>
+                      ${convert(hass, range, String(rangeUnit ?? 'km'))[1]}</small
+                    ></span
                   >`
                 : nothing
             }

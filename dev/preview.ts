@@ -106,6 +106,40 @@ function history(entityIds: string[]) {
   return out;
 }
 
+/** README screenshots show what the Mate add-on provides: a stand-in with made-up figures. */
+const MATE = new URLSearchParams(location.search).has('shot');
+const daysAgo = (days: number, hour: number) => {
+  const d = new Date(Date.now() - days * 86400_000);
+  d.setHours(hour, 10, 0, 0);
+  return d.toISOString();
+};
+const MATE_FILES: Record<string, () => string> = {
+  'api/export/trips.csv': () =>
+    [
+      'id,started_at,ended_at,distance_km,start_soc,end_soc,duration_min,efficiency_kwh_100km,energy_kwh,merged_into_id,start_place,end_place',
+      `3,${daysAgo(1, 17)},${daysAgo(1, 18)},34.2,82,73,41,17.2,5.9,,Work,Home`,
+      `2,${daysAgo(1, 8)},${daysAgo(1, 9)},34.6,91,82,38,18.1,6.3,,Home,Work`,
+      `1,${daysAgo(35, 10)},${daysAgo(35, 12)},182.4,90,41,121,18.9,34.5,,Home,Coast`,
+    ].join('\n'),
+  'api/export/charges.csv': () =>
+    [
+      'id,started_at,ended_at,energy_added_kwh,duration_min,max_power_kw,start_soc,end_soc,charge_type,cost,place',
+      `2,${daysAgo(0, 1)},${daysAgo(0, 3)},11.2,62,11,74,90,AC,2.91,Home`,
+      `1,${daysAgo(34, 22)},${daysAgo(34, 23)},38.5,34,92,30,88,DC,22.72,Fast charger`,
+    ].join('\n'),
+  'api/charge-schedule': () =>
+    JSON.stringify({ chargeEnable: 1, starttime: '23:00', endtime: '07:00' }),
+};
+if (MATE)
+  window.fetch = async (url) =>
+    new Response(MATE_FILES[String(url).replace('/mate/', '')]?.() ?? '');
+
+function supervisor(endpoint: string) {
+  if (endpoint === '/addons') return { addons: [{ slug: 'x_leapmotor_mate' }] };
+  if (endpoint === '/ingress/session') return { session: 'preview' };
+  return { ingress_url: '/mate/', state: 'started' };
+}
+
 function fakeHass(states: Record<string, string>, dark: boolean, language = 'en'): HomeAssistant {
   const all: Record<string, string> = {
     ...OWNER,
@@ -138,7 +172,13 @@ function fakeHass(states: Record<string, string>, dark: boolean, language = 'en'
     language,
     themes: { darkMode: dark },
     callService: async (...args: unknown[]) => console.info('callService', ...args),
-    callWS: async (msg: Record<string, unknown>) => history(msg.entity_ids as string[]),
+    callWS: async (msg: Record<string, unknown>) =>
+      msg.type === 'supervisor/api'
+        ? MATE
+          ? supervisor(String(msg.endpoint))
+          : {}
+        : history(msg.entity_ids as string[]),
+    config: { currency: 'EUR', time_zone: 'UTC' },
   });
 }
 

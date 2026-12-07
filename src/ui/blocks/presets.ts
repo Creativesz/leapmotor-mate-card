@@ -5,6 +5,7 @@ import type { VehicleEntities } from '../../core/resolve';
 import { runSteps, timeline, undoOf } from '../../core/commands';
 import { ensureScript, needsScript, scriptRunner } from '../../core/ha-script';
 import { t } from '../../core/i18n';
+import { convert } from '../../core/units';
 import { presetsOf } from '../../core/presets';
 import { requestSync, scheduleText } from '../../core/schedule';
 import { blockStyles, confirm, numText } from './format';
@@ -29,7 +30,13 @@ export function stepName(hass: HomeAssistant, step: PresetStep): string {
 function baseName(hass: HomeAssistant, step: PresetStep): string {
   const onOff = (on: boolean) => t(hass, on ? 'step.on' : 'step.off');
   switch (step.type) {
-    case 'target_temp':
+    case 'target_temp': {
+      // Stored and sent in °C; shown in the card's unit.
+      const [value, unit] = convert(hass, step.value, '°C');
+      return t(hass, 'step.target_temp', {
+        value: `${numText(hass, value, Number.isInteger(value) ? 0 : 1)} ${unit}`,
+      });
+    }
     case 'fan_level':
       return t(hass, `step.${step.type}`, {
         value: numText(hass, step.value, Number.isInteger(step.value) ? 0 : 1),

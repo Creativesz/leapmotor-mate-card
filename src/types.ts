@@ -7,9 +7,11 @@ export type BlockName =
   | 'presets'
   | 'quick_actions'
   | 'active'
+  | 'month'
   | 'trips'
   | 'charges'
   | 'v2l';
+export type Units = 'metric' | 'imperial';
 export interface LmcColors {
   accent?: string;
   background?: string;
@@ -82,6 +84,10 @@ export interface LmcConfig {
   trips_count?: number;
   charges_count?: number;
   tyre_range?: [number, number];
+  /** Empty: follow Home Assistant's unit system. */
+  units?: Units;
+  /** Locale for dates and times, e.g. `nl-NL`. Empty: as in the user's profile. */
+  date_format?: string;
   presets?: Preset[];
   quick_actions?: QuickActionId[];
   animations?: boolean;
@@ -117,8 +123,10 @@ export interface HomeAssistant {
       model: string | null;
     }
   >;
-  locale: { language: string; time_zone?: string };
-  config?: { time_zone: string };
+  locale: { language: string; time_zone?: string; time_format?: string; date_format?: string };
+  config?: { time_zone: string; currency?: string; unit_system?: { length: string } };
+  /** Added by the card from its own options (core/units). */
+  lmc?: { units: Units; dateLocale?: string; hour12?: boolean };
   language: string;
   themes: { darkMode: boolean };
   callService(

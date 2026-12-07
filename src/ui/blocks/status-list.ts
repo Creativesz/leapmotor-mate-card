@@ -2,7 +2,8 @@ import { LitElement, css, html, nothing, svg, type TemplateResult } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { isStale, num, str, type VehicleEntities } from '../../core/resolve';
 import { t } from '../../core/i18n';
-import { DASH, blockStyles, fmt, moreInfo, numText } from './format';
+import { toBar } from '../../core/units';
+import { DASH, blockStyles, fmt, moreInfo, reading } from './format';
 
 const CORNERS = ['fl', 'fr', 'rl', 'rr'] as const;
 
@@ -70,7 +71,8 @@ export class LmcStatus extends LitElement {
 
   private _tyreWarn(hass: HomeAssistant, id: string): boolean {
     const [lo, hi] = this.config?.tyre_range ?? [2.2, 2.9];
-    const n = num(hass, id);
+    const raw = num(hass, id);
+    const n = raw === null ? null : toBar(raw, hass.states[id].attributes.unit_of_measurement);
     return n !== null && (n < lo || n > hi);
   }
 
@@ -165,7 +167,6 @@ export class LmcStatus extends LitElement {
         this._tyresOpen
           ? html`<div class="tyre-grid">
               ${ids.map(([c, id]) => {
-                const n = num(hass, id!);
                 const out = this._tyreWarn(hass, id!);
                 const label = `${t(hass, `tyre.${c}`)}: ${fmt(hass, id, 2)}${out ? `, ${t(hass, 'tyre.out_of_range')}` : ''}`;
                 return html`<button
@@ -175,7 +176,7 @@ export class LmcStatus extends LitElement {
                   @click=${() => moreInfo(this, id!)}
                 >
                   <span class="label">${t(hass, `tyre.${c}_short`)}</span>
-                  <span class="tv">${n === null ? DASH : numText(hass, n, 2)}</span>
+                  <span class="tv">${reading(hass, id, 2)?.text ?? DASH}</span>
                 </button>`;
               })}
             </div>`
