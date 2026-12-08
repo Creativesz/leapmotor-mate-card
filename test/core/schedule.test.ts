@@ -43,11 +43,12 @@ describe('scheduled presets', () => {
     const { steps } = c.actions[0].data.variables as {
       steps: { wait?: number; action?: string }[];
     };
-    // Now: temperature and heat on; after 10 min: heat off.
+    // Temperature now, heat on half a minute later, heat off 10 min after the start.
     expect(steps.map((s) => s.wait ?? s.action)).toEqual([
       'number.set_value',
+      0.5,
       'button.press',
-      10,
+      9.5,
       'button.press',
     ]);
     expect(c.actions[0].target).toEqual({ entity_id: 'script.leapmotor_mate_card_steps' });

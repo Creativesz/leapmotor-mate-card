@@ -106,24 +106,24 @@ export class LmcHeader extends LitElement {
         }
       </div>
       <div class="tiles">
-        <div class="tile">
+        <button class="tile" @click=${() => ents.state && moreInfo(this, ents.state)}>
           <span class="label">${t(hass, 'tile.state')}</span>
           <span class="v status ${status}">${t(hass, `status.${status}`)}</span>
-        </div>
+        </button>
         ${
           ents.speed
-            ? html`<div class="tile speed">
+            ? html`<button class="tile speed" @click=${() => moreInfo(this, ents.speed!)}>
                 <span class="label">${t(hass, 'tile.speed')}</span>
                 <span class="v">${figure(hass, ents.speed)}</span>
-              </div>`
+              </button>`
             : nothing
         }
         ${
           ents.gear
-            ? html`<div class="tile gear">
+            ? html`<button class="tile gear" @click=${() => moreInfo(this, ents.gear!)}>
                 <span class="label">${t(hass, 'tile.gear')}</span>
                 <span class="v">${str(hass, ents.gear) ?? DASH}</span>
-              </div>`
+              </button>`
             : nothing
         }
       </div>

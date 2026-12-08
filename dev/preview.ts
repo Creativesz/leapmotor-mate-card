@@ -415,10 +415,11 @@ if (params.has('editor')) {
   ed.ents = res.ok ? res.entities : undefined;
   const presets = defaultPresets(hass).filter((p) => p.id !== 'defrost');
   ed.presets = presets;
-  ed._open = 'hot_car';
+  ed._open = params.get('open') ?? 'hot_car';
   ed.addEventListener('lmc-change', (e: CustomEvent) => (ed.presets = e.detail));
   const fig = document.createElement('figure');
-  fig.style.cssText = 'width:440px;background:#fff';
+  fig.style.cssText =
+    'width:440px;background:#fff;--primary-color:#03a9f4;--primary-text-color:#212121;--secondary-text-color:#727272;--divider-color:#e0e0e0;--secondary-background-color:#f4f5f7';
   fig.append(ed);
   main.append(fig);
 }

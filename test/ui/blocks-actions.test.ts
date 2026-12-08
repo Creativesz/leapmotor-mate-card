@@ -5,6 +5,7 @@ import type { ConfirmDetail } from '../../src/ui/confirm-dialog';
 import type { HomeAssistant, LmcConfig, Preset } from '../../src/types';
 import { resolveVehicle } from '../../src/core/resolve';
 import { fakeHass } from '../fixtures/hass';
+import { resetMateImage } from '../../src/core/mate-image';
 
 const P = 'leapmotor_mate_123456';
 const base: LmcConfig = { type: 'custom:leapmotor-mate-card' };
@@ -212,33 +213,35 @@ describe('lmc-presets', () => {
     expect(root(none).querySelector('button')).toBeNull();
   });
 
-  it('a failing second step shows its name and the error', async () => {
-    vi.useFakeTimers();
+  it('a failing hand-over shows the step it was for and the error', async () => {
     const hass = fakeHass();
     hass.callService = vi
       .fn()
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce({ code: 'x', message: 'Car offline' });
+    hass.states['script.leapmotor_mate_card_steps'] = {
+      entity_id: 'script.leapmotor_mate_card_steps',
+      state: 'off',
+      attributes: {},
+    } as (typeof hass.states)[string];
     const el = await mount('lmc-presets', hass, { presets: [warm] });
     tap(el);
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(root(el).querySelector('.step.failed')).not.toBeNull();
+    await vi.waitFor(() => expect(root(el).querySelector('.step.failed')).not.toBeNull());
     const failed = root(el).querySelector('.step.failed')!.textContent!;
     expect(failed).toContain('Fan level 3');
     expect(failed).toContain('Car offline');
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(root(el).querySelector('.progress')).not.toBeNull();
   });
 
   it('closes the progress list 5 s after success', async () => {
     vi.useFakeTimers();
     const hass = fakeHass();
-    const el = await mount('lmc-presets', hass, { presets: [warm] });
+    const el = await mount('lmc-presets', hass, {
+      presets: [{ ...warm, steps: warm.steps.slice(0, 1) }],
+    });
     tap(el);
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(root(el).querySelectorAll('.step.done')).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(root(el).querySelectorAll('.step.done')).toHaveLength(1);
     expect(text(el)).toContain('Temperature 21 °C');
-    // Success at 1.5 s (second step after the step delay); 4.5 s later it is still open.
     await vi.advanceTimersByTimeAsync(4_000);
     expect(root(el).querySelector('.progress')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(1_500);
@@ -325,5 +328,55 @@ describe('lmc-presets', () => {
     );
     expect(root(el).querySelectorAll('.step.handed')).toHaveLength(2);
     resetInstall();
+  });
+});
+
+describe('lmc-heating', () => {
+  const heat = { [`sensor.${P}_seat_heating_driver`]: '0' };
+  const slider = (el: Block, row: string) =>
+    root(el).querySelector<HTMLInputElement>(`.row.${row} input`)!;
+  const slide = (el: Block, row: string, value: number) => {
+    const input = slider(el, row);
+    input.value = String(value);
+    input.dispatchEvent(new Event('change'));
+  };
+
+  it('without Mate the sliders are on/off and press the car buttons', async () => {
+    resetMateImage();
+    const hass = fakeHass({ states: heat });
+    const el = await mount('lmc-heating', hass);
+    expect(slider(el, 'driver').max).toBe('1');
+    slide(el, 'steering', 1);
+    await flush();
+    expect(hass.callService).toHaveBeenCalledWith('button', 'press', undefined, {
+      entity_id: `button.${P}_steering_heat_on`,
+    });
+    // One command at a time: everything waits for the car.
+    expect(slider(el, 'driver').disabled).toBe(true);
+    expect(root(el).querySelector('.row.steering .val')!.textContent).toBe('2');
+  });
+
+  it('with Mate a seat takes a level, sent through the add-on', async () => {
+    resetMateImage();
+    const hass = fakeHass({ states: heat });
+    hass.callWS = vi.fn(async (m: { endpoint?: string }) => {
+      if (m.endpoint === '/addons')
+        return { addons: [{ slug: 'x_leapmotor_mate', state: 'started' }] };
+      if (m.endpoint?.endsWith('/info')) return { ingress_url: '/ing/', state: 'started' };
+      return { session: 's' };
+    }) as unknown as typeof hass.callWS;
+    const post = vi.fn().mockResolvedValue({ ok: true, text: async () => '<span>✓ lvl 2</span>' });
+    vi.stubGlobal('fetch', post);
+    const el = await mount('lmc-heating', hass);
+    await vi.waitFor(() => expect(slider(el, 'driver').max).toBe('3'));
+    slide(el, 'driver', 2);
+    await vi.waitFor(() => expect(post).toHaveBeenCalled());
+    const [url, init] = post.mock.calls[0] as [string, { method: string; body: URLSearchParams }];
+    expect(url).toBe('/ing/api/seat/heat/driver');
+    expect(init.method).toBe('POST');
+    expect(init.body.get('level')).toBe('2');
+    expect(hass.callService).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    resetMateImage();
   });
 });

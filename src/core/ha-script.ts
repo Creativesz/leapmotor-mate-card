@@ -16,7 +16,9 @@ export type ScriptStep =
       action: string;
       target: { entity_id: string };
       data: Record<string, unknown>;
-      check?: { entity_id: string; state: string; failed: string };
+      check?: { entity_id: string; state: string; states: string[]; stop: boolean; failed: string };
+      /** Already sent: only check it, and send it again if it did not take. */
+      verify?: boolean;
     };
 
 const press = {
@@ -25,7 +27,7 @@ const press = {
   data: '{{ repeat.item.data | default({}) }}',
 };
 const check = {
-  wait_template: '{{ is_state(repeat.item.check.entity_id, repeat.item.check.state) }}',
+  wait_template: '{{ states(repeat.item.check.entity_id) in repeat.item.check.states }}',
   timeout: 90,
 };
 
@@ -34,8 +36,8 @@ export const SCRIPT_CONFIG = {
   alias: 'Leapmotor Mate card steps',
   description:
     'Made by the Leapmotor Mate card. Runs the steps of a climate preset after a wait, so they ' +
-    'also finish when the dashboard is closed. If the car does not confirm a windows or sunshade ' +
-    'step after two tries, it stops and leaves a notification.',
+    'also finish when the dashboard is closed. A step the car does not confirm is sent once more ' +
+    'and then reported in a notification; for windows and sunshade it also stops there.',
   mode: 'parallel',
   icon: 'mdi:car-clock',
   fields: {
@@ -52,7 +54,7 @@ export const SCRIPT_CONFIG = {
             // Never longer than 10 minutes, whatever is sent.
             then: [{ delay: '{{ (([repeat.item.wait | float(0), 10] | min) * 60) | int }}' }],
             else: [
-              press,
+              { if: '{{ not repeat.item.verify | default(false) }}', then: [press] },
               {
                 if: '{{ repeat.item.check is defined }}',
                 then: [
@@ -73,7 +75,10 @@ export const SCRIPT_CONFIG = {
                               notification_id: SCRIPT_ID,
                             },
                           },
-                          { stop: 'The car did not confirm the step', error: true },
+                          {
+                            if: '{{ repeat.item.check.stop }}',
+                            then: [{ stop: 'The car did not confirm the step', error: true }],
+                          },
                         ],
                       },
                     ],
@@ -92,18 +97,29 @@ export const needsScript = (presets: Preset[]) =>
   presets.some(
     (p) =>
       !!p.schedule?.time ||
-      p.steps.some((s) => s.type === 'wait' || ('minutes' in s && !!s.minutes)),
+      // More than one command: the later ones are spaced out by the script.
+      p.steps.length > 1 ||
+      p.steps.some((s) => 'minutes' in s && !!s.minutes),
   );
 
 let install: Promise<string | undefined> | undefined;
 
 /**
- * Installs the stored script once per page load, when an admin is here and it is missing.
+ * Installs or updates the stored script once per page load, when an admin is here.
  * Resolves to the error text if that failed (for example without `script: !include scripts.yaml`).
  */
 export function ensureScript(hass: HomeAssistant): Promise<string | undefined> {
-  if (hass.states[SCRIPT_ENTITY] || !hass.user?.is_admin) return Promise.resolve(undefined);
-  install ??= hass.callApi('POST', `config/script/config/${SCRIPT_ID}`, SCRIPT_CONFIG).then(
+  if (!hass.user?.is_admin) return Promise.resolve(undefined);
+  const url = `config/script/config/${SCRIPT_ID}`;
+  const exists = !!hass.states[SCRIPT_ENTITY];
+  install ??= (async () => {
+    if (exists) {
+      // One made by hand (in YAML) cannot be read here, and is left alone.
+      const cur = await hass.callApi<{ description?: string }>('GET', url).catch(() => null);
+      if (!cur || cur.description === SCRIPT_CONFIG.description) return;
+    }
+    await hass.callApi('POST', url, SCRIPT_CONFIG);
+  })().then(
     () => undefined,
     (e: unknown) => (e as { message?: string })?.message ?? String(e),
   );

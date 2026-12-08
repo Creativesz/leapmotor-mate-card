@@ -101,28 +101,44 @@ export interface Later {
   index: number;
 }
 
+/** The car takes one command at a time: sent closer together, it drops the earlier ones. */
+export const GAP_MINUTES = 0.5;
+
 /**
- * When each step runs, in minutes from the tap: steps before any wait run now (`now[i]`), the
- * rest and the ends of timed steps run later, in time order. Steps the car lacks drop out.
+ * When each command runs, in minutes from the tap, at least GAP_MINUTES apart: the first runs now
+ * (`now[i]`), the rest and the ends of timed steps later, in time order. Steps the car lacks drop out.
+ * shortcut: two presets run within a couple of minutes of each other still interleave; queue them
+ * in the helper script if that bites.
  */
 export function timeline(steps: PresetStep[], ents: VehicleEntities) {
-  const now: boolean[] = [];
-  const later: Later[] = [];
+  const all: Later[] = [];
   let t = 0;
   steps.forEach((step, index) => {
-    now.push(false);
     if (step.type === 'wait')
       return void (t += Math.min(Math.max(step.value, 0), MAX_WAIT_MINUTES));
     if (!stepToCall(step, ents)) return;
-    if (t === 0) now[index] = true;
-    else later.push({ at: t, step, index });
+    all.push({ at: t, step, index });
     const undo = undoOf(step);
     const minutes = 'minutes' in step ? step.minutes : undefined;
     if (undo && minutes && stepToCall(undo, ents))
-      later.push({ at: t + Math.min(minutes, MAX_STEP_MINUTES), step: undo, index });
+      all.push({ at: t + Math.min(minutes, MAX_STEP_MINUTES), step: undo, index });
   });
-  later.sort((a, b) => a.at - b.at);
-  return { now, later };
+  all.sort((a, b) => a.at - b.at);
+  let free = 0;
+  for (const e of all) {
+    e.at = Math.max(e.at, free);
+    free = e.at + GAP_MINUTES;
+  }
+  const now = steps.map(() => false);
+  for (const e of all) if (e.at === 0) now[e.index] = true;
+  return { now, later: all.filter((e) => e.at > 0) };
+}
+
+/** How long a tapped preset keeps sending commands back to back; the lockout lasts that long. */
+export function burstMs(steps: PresetStep[], ents: VehicleEntities): number {
+  let end = 0;
+  for (const { at } of timeline(steps, ents).later) if (at - end <= GAP_MINUTES) end = at;
+  return (end + GAP_MINUTES) * 60000;
 }
 
 /** Where the later steps go: Home Assistant, through scriptRunner. */
@@ -148,18 +164,15 @@ export function scriptSteps(later: Later[], ents: VehicleEntities, handOff: Hand
       action: `${c.domain}.${c.service}`,
       target: c.target,
       data: c.data ?? {},
-      ...(check && {
-        check: { entity_id: check[0], state: check[1], failed: handOff.failed(step) },
-      }),
+      ...(check && { check: { ...check, failed: handOff.failed(step) } }),
     });
   }
   return out;
 }
 
 /**
- * Runs the steps that happen now one by one, then hands the later ones (after a wait, and the
- * ends of timed steps) to Home Assistant, which waits and sends them even when the dashboard is
- * closed. If Home Assistant cannot take over, a preset with later steps sends nothing at all.
+ * Sends the first command, then hands the later ones to Home Assistant, which waits and sends them
+ * even when the dashboard is closed. If Home Assistant cannot take over, a preset with later steps sends nothing at all.
  * States: one per preset step; a step that only runs later shows 'handed' once that is arranged.
  */
 export async function runSteps(
@@ -168,14 +181,12 @@ export async function runSteps(
   ents: VehicleEntities,
   onUpdate: (states: StepState[], error?: { index: number; message: string }) => void,
   opts: {
-    delayMs?: number;
     /** Live hass, so the check after windows and sunshade sees the car's new state. */
     getHass?: () => HomeAssistant;
     checkMs?: number;
     handOff?: HandOff;
   } = {},
 ): Promise<boolean> {
-  const delayMs = opts.delayMs ?? 1500;
   const checkMs = opts.checkMs ?? CHECK_MS;
   const getHass = opts.getHass ?? (() => hass);
   const { now, later } = timeline(steps, ents);
@@ -198,18 +209,16 @@ export async function runSteps(
     return false;
   }
   onUpdate([...states]);
-  let first = true;
   for (const [i, step] of steps.entries()) {
     if (!now[i]) continue;
-    if (!first) await sleep(delayMs);
-    first = false;
     states[i] = 'running';
     onUpdate([...states]);
     const c = stepToCall(step, ents)!;
     try {
       await hass.callService(c.domain, c.service, c.data, c.target);
       const check = confirmOf(step, ents);
-      if (check && !(await waitForState(getHass, check[0], check[1], checkMs)))
+      // Only windows and sunshade stop the preset here; Home Assistant checks the rest.
+      if (check?.stop && !(await waitForState(getHass, check.entity_id, check.state, checkMs)))
         return fail(i, t(hass, 'step.not_confirmed', { seconds: checkMs / 1000 }));
     } catch (e) {
       return fail(i, errorText(e));
@@ -217,12 +226,23 @@ export async function runSteps(
     states[i] = 'done';
     onUpdate([...states]);
   }
-  if (!later.length) return true;
-  const handOff = opts.handOff!;
+  const handOff = opts.handOff;
+  // The command just sent is checked by Home Assistant too, which sends it again if need be.
+  const verify = handOff
+    ? scriptSteps(
+        steps.flatMap((step, index) => (now[index] ? [{ at: 0, step, index }] : [])),
+        ents,
+        handOff,
+      ).flatMap((s) => ('check' in s && s.check && !s.check.stop ? [{ ...s, verify: true }] : []))
+    : [];
+  if (!handOff || (!later.length && !verify.length)) return true;
   try {
-    await handOff.run({ name: handOff.name, steps: scriptSteps(later, ents, handOff) });
+    await handOff.run({
+      name: handOff.name,
+      steps: [...verify, ...scriptSteps(later, ents, handOff)],
+    });
   } catch (e) {
-    return fail(later[0].index, errorText(e));
+    return fail(later[0]?.index ?? now.indexOf(true), errorText(e));
   }
   for (const [i, s] of states.entries()) if (s === 'pending') states[i] = 'handed';
   onUpdate([...states]);
@@ -232,11 +252,35 @@ export async function runSteps(
 /** How long a windows or sunshade step waits for the car to report the new position. */
 const CHECK_MS = 90000;
 
-/** The sensor and state that prove a windows or sunshade step worked, if the car has that sensor. */
-function confirmOf(step: PresetStep, ents: VehicleEntities): [string, string] | null {
-  if (step.type !== 'windows' && step.type !== 'sunshade') return null;
-  const id = ents[step.type === 'windows' ? 'any_window' : 'sunshade'];
-  return id ? [id, step.open ? 'on' : 'off'] : null;
+const HEAT_SENSOR = {
+  driver_seat: 'seat_heating_driver',
+  passenger_seat: 'seat_heating_passenger',
+  steering: 'steering_wheel_heat',
+  mirror: 'mirror_heating_left',
+} as const;
+
+/**
+ * The sensor states that prove a step worked, if the car has that sensor. A windows or sunshade
+ * step that stays unconfirmed stops the preset; the others only report it.
+ */
+function confirmOf(step: PresetStep, ents: VehicleEntities) {
+  let key: LogicalKey;
+  let states: string[];
+  let stop = false;
+  if (step.type === 'windows' || step.type === 'sunshade') {
+    key = step.type === 'windows' ? 'any_window' : 'sunshade';
+    states = [step.open ? 'on' : 'off'];
+    stop = true;
+  } else if (step.type === 'heat') {
+    key = HEAT_SENSOR[step.target];
+    states = step.on ? ['1', '2', '3'] : ['0'];
+  } else if (step.type === 'ac_mode') {
+    key = 'climate';
+    states = [step.mode === 'off' ? 'off' : 'on'];
+  } else return null;
+  const entity_id = ents[key];
+  // `state` is what a helper script from before v0.11 reads.
+  return entity_id ? { entity_id, state: states[0], states, stop } : null;
 }
 
 export async function waitForState(

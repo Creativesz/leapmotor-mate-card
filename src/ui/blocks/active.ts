@@ -1,3 +1,4 @@
+import { LockWatch, lock, locked } from '../../core/lock';
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
@@ -22,6 +23,7 @@ export class LmcActive extends LitElement {
   ents?: VehicleEntities;
   config?: LmcConfig;
   private _pending = new Set<string>();
+  protected readonly lockWatch = new LockWatch(this);
   private _timers = new Set<ReturnType<typeof setTimeout>>();
 
   disconnectedCallback() {
@@ -44,7 +46,8 @@ export class LmcActive extends LitElement {
       if (item.entity) moreInfo(this, item.entity);
       return;
     }
-    if (this._pending.has(item.id)) return;
+    if (this._pending.has(item.id) || locked()) return;
+    lock();
     this._setPending(item.id, true);
     const timer = setTimeout(() => {
       this._timers.delete(timer);
@@ -85,6 +88,7 @@ export class LmcActive extends LitElement {
                 return html`<button
                   class="chip ${waiting ? 'waiting' : ''}"
                   title=${hint}
+                  ?disabled=${off && locked()}
                   aria-label=${hint}
                   @click=${() => void this._tap(item)}
                 >
@@ -111,6 +115,10 @@ export class LmcActive extends LitElement {
         flex-wrap: wrap;
         justify-content: center;
         gap: 8px;
+      }
+      .chip:disabled {
+        opacity: 0.5;
+        cursor: default;
       }
       .chip {
         display: inline-flex;

@@ -1,3 +1,4 @@
+import { LockWatch, lock, locked } from '../../core/lock';
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig, QuickActionId } from '../../types';
 import { num, str, type VehicleEntities } from '../../core/resolve';
@@ -140,6 +141,7 @@ export class LmcQuickActions extends LitElement {
   compact = false;
   private _feedback: Partial<Record<QuickActionId, Feedback>> = {};
   private _busy = new Set<QuickActionId>();
+  protected readonly lockWatch = new LockWatch(this);
   /** The action the status line reports on. */
   private _lastId?: QuickActionId;
   private _timers = new Set<ReturnType<typeof setTimeout>>();
@@ -165,7 +167,7 @@ export class LmcQuickActions extends LitElement {
     const hass = this.hass!;
     const ents = this.ents!;
     // Busy before asking, so a double tap cannot open two dialogs.
-    if (this._busy.has(id)) return;
+    if (this._busy.has(id) || locked()) return;
     this._busy.add(id);
     try {
       // A toggle button does the opposite of the car's state.
@@ -175,6 +177,7 @@ export class LmcQuickActions extends LitElement {
       if (!c) return;
       const wait = confirmation(action, ents);
       this._show(id, 'waiting');
+      lock();
       await hass.callService(c.domain, c.service, c.data, c.target);
       const ok = wait ? await waitForState(() => this.hass!, wait[0], wait[1]) : true;
       this._show(id, ok ? 'sent' : 'failed', 3000);
@@ -210,6 +213,7 @@ export class LmcQuickActions extends LitElement {
             class="action ${id} ${fb ?? ''} ${look?.[2] ?? ''}"
             aria-label=${fb ? `${full}: ${t(hass, `qa.${fb}`)}` : full}
             title=${full}
+            ?disabled=${locked()}
             @click=${() => void this._tap(id)}
           >
             <span class="well"><ha-icon .icon=${look?.[0] ?? ICONS[id]}></ha-icon></span>
@@ -220,14 +224,20 @@ export class LmcQuickActions extends LitElement {
       ${
         this.compact
           ? nothing
-          : html`<p class="line ${last || 'ready'}" role="status">
-              ${t(hass, `qa.${last || 'ready'}`)}
+          : html`<p class="line ${last || (locked() ? 'waiting' : 'ready')}" role="status">
+              ${t(hass, last ? `qa.${last}` : locked() ? 'lock.wait' : 'qa.ready')}
             </p>`
       }
     </div>`;
   }
 
   static styles = [
+    css`
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    `,
     blockStyles,
     css`
       .actions {

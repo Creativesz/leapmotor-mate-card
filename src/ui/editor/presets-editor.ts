@@ -9,9 +9,11 @@ import {
   undoOf,
 } from '../../core/commands';
 import { t } from '../../core/i18n';
+import { convert } from '../../core/units';
 import { defaultPresets } from '../../core/presets';
 import { WEEKDAYS, dayName, scheduleText } from '../../core/schedule';
 import { stepName } from '../blocks/presets';
+import { numText } from '../blocks/format';
 import type { MoveDetail } from './sortable';
 import './sortable';
 
@@ -130,12 +132,6 @@ export class LmcPresetsEditor extends LitElement {
       icon: 'editor.preset_icon',
       color: 'editor.preset_color',
       confirm: 'editor.preset_confirm',
-      on: 'editor.on_off',
-      open: 'editor.open_close',
-      mode: 'editor.step.ac_mode',
-      target: 'editor.heat_target',
-      minutes: 'editor.duration',
-      value: 'editor.value',
       scheduled: 'editor.scheduled',
       time: 'editor.time',
     };
@@ -202,6 +198,7 @@ export class LmcPresetsEditor extends LitElement {
       {
         type: 'grid',
         name: '',
+        column_min_width: '200px',
         schema: [
           { name: 'name', required: true, selector: { text: {} } },
           { name: 'icon', selector: { icon: {} } },
@@ -210,6 +207,7 @@ export class LmcPresetsEditor extends LitElement {
       {
         type: 'grid',
         name: '',
+        column_min_width: '200px',
         schema: [
           { name: 'color', selector: { color_rgb: {} } },
           { name: 'confirm', selector: { boolean: {} } },
@@ -236,109 +234,180 @@ export class LmcPresetsEditor extends LitElement {
     ></ha-form>`;
   }
 
-  /** The settings of one step, side by side; booleans as two named choices. */
-  private _fields(step: PresetStep): object[] {
-    const hass = this.hass!;
-    const select = (name: string, options: [string, string][]) => ({
-      name,
-      selector: {
-        select: { mode: 'dropdown', options: options.map(([value, label]) => ({ value, label })) },
-      },
-    });
-    const number = (min: number, max: number, stepSize: number, unit?: string) => ({
-      name: 'value',
-      selector: {
-        number: { min, max, step: stepSize, mode: 'box', unit_of_measurement: unit },
-      },
-    });
-    const onOff = select('on', [
-      ['on', t(hass, 'editor.step_on')],
-      ['off', t(hass, 'editor.step_off')],
-    ]);
-    const fields: object[] = [];
-    switch (step.type) {
-      case 'target_temp':
-        fields.push(number(16, 30, 0.5, '°C'));
-        break;
-      case 'fan_level':
-        fields.push(number(1, 7, 1));
-        break;
-      case 'wait':
-        fields.push(number(0.5, MAX_WAIT_MINUTES, 0.5, 'min'));
-        break;
-      case 'ac_mode':
-        fields.push(
-          select(
-            'mode',
-            AC_MODES.filter((mode) => this._ok({ type: 'ac_mode', mode })).map((m) => [
-              m,
-              t(hass, `step.ac_mode.${m}`),
-            ]),
-          ),
-        );
-        break;
-      case 'heat':
-        fields.push(
-          select(
-            'target',
-            HEAT_TARGETS.filter((target) => this._ok({ type: 'heat', target, on: true })).map(
-              (x) => [x, t(hass, `editor.heat.${x}`)],
-            ),
-          ),
-          onOff,
-        );
-        break;
-      case 'recirculation':
-        fields.push(onOff);
-        break;
-      case 'windows':
-      case 'sunshade':
-        fields.push(
-          select('open', [
-            ['open', t(hass, 'editor.step_open')],
-            ['close', t(hass, 'editor.step_close')],
-          ]),
-        );
-        break;
-    }
-    const undo = undoOf(step);
-    if (undo && stepToCall(undo, this._ents)) {
-      const now = 'minutes' in step ? step.minutes : undefined;
-      const list = [...new Set([...DURATIONS, ...(now ? [now] : [])])].sort((a, b) => a - b);
-      fields.push(
-        select('minutes', [
-          ['', t(hass, 'editor.duration_none')],
-          ...list.map((n): [string, string] => [String(n), t(hass, 'editor.minutes', { n })]),
-        ]),
-      );
-    }
-    return fields;
-  }
-
-  /** The step as form data: booleans as 'on'/'open' strings, minutes as a string ('' = none). */
-  private _data(step: PresetStep): Data {
-    const d: Data = { ...step };
-    if ('on' in step) d.on = step.on ? 'on' : 'off';
-    if ('open' in step) d.open = step.open ? 'open' : 'close';
-    d.minutes = 'minutes' in step && step.minutes ? String(step.minutes) : '';
-    return d;
-  }
-
-  private _fromData(step: PresetStep, v: Data): PresetStep {
-    const next: Data = { ...step, ...v };
-    if ('on' in step) next.on = v.on === 'on';
-    if ('open' in step) next.open = v.open === 'open';
-    const minutes = Number(v.minutes);
+  /** Stores the changed step; off or closed has nothing to switch off later. */
+  private _patch(i: number, s: number, step: PresetStep, patch: Data) {
+    const next: Data = { ...step, ...patch };
+    const minutes = Number(next.minutes);
     if (minutes > 0) next.minutes = Math.min(minutes, MAX_STEP_MINUTES);
     else delete next.minutes;
-    // Off or closed has nothing to switch off later.
     if (!undoOf(next as unknown as PresetStep)) delete next.minutes;
-    return next as unknown as PresetStep;
+    this._setStep(i, s, next as unknown as PresetStep);
+  }
+
+  /** One of a few named choices, as buttons that wrap, so no name gets cut off. */
+  private _choices(
+    name: string,
+    label: string,
+    options: [string, string][],
+    current: string,
+    pick: (value: string) => void,
+  ) {
+    return html`<div class="chips choices ${name}" role="group" aria-label=${label}>
+      ${options.map(
+        ([value, text]) =>
+          html`<button
+            class="chip choice ${value === current ? 'on' : ''}"
+            data-value=${value}
+            aria-pressed=${String(value === current)}
+            @click=${() => pick(value)}
+          >
+            ${text}
+          </button>`,
+      )}
+    </div>`;
+  }
+
+  private _slider(
+    name: string,
+    label: string,
+    [min, max, stepSize]: number[],
+    value: number,
+    text: string,
+    set: (value: number) => void,
+  ) {
+    return html`<label class="slider ${name}">
+      <input
+        type="range"
+        min=${min}
+        max=${max}
+        step=${stepSize}
+        .value=${String(value)}
+        aria-label=${label}
+        aria-valuetext=${text}
+        @input=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}
+      />
+      <span class="val">${text}</span>
+    </label>`;
+  }
+
+  /** The range the car's own number accepts, stretched to hold an older configured value. */
+  private _range(key: 'ac_target_temperature' | 'fan_level', fallback: number[], value: number) {
+    const a = this.hass!.states[this.ents?.[key] ?? '']?.attributes ?? {};
+    const [min, max, stepSize] = [a.min, a.max, a.step].map((v, i) => Number(v) || fallback[i]);
+    return [Math.min(min, value), Math.max(max, value), stepSize];
+  }
+
+  /** Switch for the steps that are on or off, shown beside the step's name. */
+  private _switch(i: number, s: number, step: PresetStep) {
+    if (step.type !== 'heat' && step.type !== 'recirculation') return nothing;
+    const hass = this.hass!;
+    const text = t(hass, step.on ? 'editor.step_on' : 'editor.step_off');
+    return html`<label class="switch">
+      <span>${text}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        .checked=${step.on}
+        aria-label=${t(hass, `editor.step.${step.type}`)}
+        @change=${(e: Event) =>
+          this._patch(i, s, step, { on: (e.target as HTMLInputElement).checked })}
+      />
+    </label>`;
+  }
+
+  private _controls(i: number, s: number, step: PresetStep) {
+    const hass = this.hass!;
+    const set = (patch: Data) => this._patch(i, s, step, patch);
+    const name = t(hass, `editor.step.${step.type}`);
+    switch (step.type) {
+      case 'target_temp': {
+        const [shown, unit] = convert(hass, step.value, '°C');
+        return this._slider(
+          'value',
+          name,
+          this._range('ac_target_temperature', [16, 30, 0.5], step.value),
+          step.value,
+          `${numText(hass, shown, Number.isInteger(shown) ? 0 : 1)} ${unit}`,
+          (value) => set({ value }),
+        );
+      }
+      case 'fan_level':
+        return this._slider(
+          'value',
+          name,
+          this._range('fan_level', [1, 7, 1], step.value),
+          step.value,
+          String(step.value),
+          (value) => set({ value }),
+        );
+      case 'wait':
+        return this._slider(
+          'value',
+          name,
+          [0.5, MAX_WAIT_MINUTES, 0.5],
+          step.value,
+          t(hass, 'editor.minutes', { n: step.value }),
+          (value) => set({ value }),
+        );
+      case 'ac_mode':
+        return this._choices(
+          'mode',
+          name,
+          AC_MODES.filter((mode) => this._ok({ type: 'ac_mode', mode })).map((m) => [
+            m,
+            t(hass, `step.ac_mode.${m}`),
+          ]),
+          step.mode,
+          (mode) => set({ mode }),
+        );
+      case 'heat':
+        return this._choices(
+          'target',
+          t(hass, 'editor.heat_target'),
+          HEAT_TARGETS.filter((target) => this._ok({ type: 'heat', target, on: true })).map((x) => [
+            x,
+            t(hass, `editor.heat.${x}`),
+          ]),
+          step.target,
+          (target) => set({ target }),
+        );
+      case 'windows':
+      case 'sunshade':
+        return this._choices(
+          'open',
+          name,
+          [
+            ['open', t(hass, 'editor.step_open')],
+            ['close', t(hass, 'editor.step_close')],
+          ],
+          step.open ? 'open' : 'close',
+          (v) => set({ open: v === 'open' }),
+        );
+      default:
+        return nothing;
+    }
+  }
+
+  /** How long a step stays on, as a slider from "no time limit" over the usual durations. */
+  private _duration(i: number, s: number, step: PresetStep) {
+    const undo = undoOf(step);
+    if (!undo || !stepToCall(undo, this._ents)) return nothing;
+    const hass = this.hass!;
+    const minutes = ('minutes' in step && step.minutes) || 0;
+    const list = [...new Set([0, ...DURATIONS, minutes])].sort((a, b) => a - b);
+    return html`<div class="caption">${t(hass, 'editor.duration')}</div>
+      ${this._slider(
+        'minutes',
+        t(hass, 'editor.duration'),
+        [0, list.length - 1, 1],
+        list.indexOf(minutes),
+        minutes ? t(hass, 'editor.minutes', { n: minutes }) : t(hass, 'editor.duration_none'),
+        (n) => this._patch(i, s, step, { minutes: list[n] }),
+      )}`;
   }
 
   private _step(i: number, s: number, step: PresetStep) {
     const hass = this.hass!;
-    const fields = this._fields(step);
     const icon = step.type === 'heat' ? HEAT_ICON[step.target] : ICON[step.type];
     return html`<div class="step ${this._ok(step) ? '' : 'missing'}">
       <div class="step-head">
@@ -349,6 +418,7 @@ export class LmcPresetsEditor extends LitElement {
             ? nothing
             : html`<span class="note">${t(hass, 'presets.unavailable')}</span>`
         }
+        ${this._switch(i, s, step)}
         <ha-icon-button
           class="remove-step"
           .label=${t(hass, 'editor.remove')}
@@ -357,20 +427,7 @@ export class LmcPresetsEditor extends LitElement {
           <ha-icon icon="mdi:close"></ha-icon>
         </ha-icon-button>
       </div>
-      ${
-        fields.length
-          ? html`<ha-form
-              .hass=${hass}
-              .data=${this._data(step)}
-              .schema=${[{ type: 'grid', name: '', column_min_width: '100px', schema: fields }]}
-              .computeLabel=${this._label}
-              @value-changed=${(e: CustomEvent<{ value: Data }>) => {
-                e.stopPropagation();
-                this._setStep(i, s, this._fromData(step, e.detail.value));
-              }}
-            ></ha-form>`
-          : nothing
-      }
+      ${this._controls(i, s, step)} ${this._duration(i, s, step)}
     </div>`;
   }
 
@@ -389,7 +446,12 @@ export class LmcPresetsEditor extends LitElement {
       <ul>
         ${first.length ? row(t(hass, 'editor.timeline_now'), first) : nothing}
         ${[...groups].map(([at, names]) =>
-          row(t(hass, 'editor.timeline_after', { minutes: String(at) }), names),
+          row(
+            t(hass, 'editor.timeline_after', {
+              minutes: numText(hass, at, Number.isInteger(at) ? 0 : 1),
+            }),
+            names,
+          ),
         )}
       </ul>
     </div>`;
@@ -417,7 +479,19 @@ export class LmcPresetsEditor extends LitElement {
         <div class="section-title">${t(hass, 'editor.steps')}</div>
         ${
           p.steps.length
-            ? p.steps.map((step, s) => this._step(i, s, step))
+            ? html`<lmc-sortable
+                class="steps"
+                .itemStyles=${LmcPresetsEditor.styles}
+                .items=${p.steps}
+                .handleLabel=${t(hass, 'editor.drag')}
+                .renderItem=${(step: PresetStep, s: number) => this._step(i, s, step)}
+                @lmc-move=${(e: CustomEvent<MoveDetail>) => {
+                  const steps = [...p.steps];
+                  const [step] = steps.splice(e.detail.from, 1);
+                  steps.splice(e.detail.to, 0, step);
+                  this._set(i, { steps });
+                }}
+              ></lmc-sortable>`
             : html`<p class="empty">${t(hass, 'editor.no_steps')}</p>`
         }
         <div class="section-title add-step-title">${t(hass, 'editor.add_step')}</div>
@@ -436,6 +510,11 @@ export class LmcPresetsEditor extends LitElement {
               </button>`,
           )}
         </div>
+        ${
+          p.steps.some((x) => x.type === 'heat' && x.on)
+            ? html`<p class="hint levels">${t(hass, 'editor.heat_levels')}</p>`
+            : nothing
+        }
         ${this._plan(p)} ${this._schedule(p, i)}
         <ha-button
           class="remove"
@@ -547,6 +626,9 @@ export class LmcPresetsEditor extends LitElement {
       border-radius: 12px;
       background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
     }
+    .step {
+      margin-bottom: 8px;
+    }
     .step.missing {
       opacity: 0.6;
     }
@@ -591,22 +673,94 @@ export class LmcPresetsEditor extends LitElement {
       font-size: 0.875em;
       cursor: pointer;
     }
-    .day {
-      min-width: 44px;
-      justify-content: center;
-      padding: 0 10px;
+    .choice {
+      padding: 0 12px;
     }
+    .choice.on,
     .day.on {
       border-color: var(--primary-color);
       background: color-mix(in srgb, var(--primary-color) 18%, transparent);
       font-weight: 500;
+    }
+    .slider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .slider input {
+      flex: 1;
+      min-width: 0;
+      min-height: 32px;
+      margin: 0;
+      accent-color: var(--primary-color);
+      cursor: pointer;
+    }
+    .slider .val {
+      min-width: 4.5em;
+      text-align: right;
+      font-size: 0.875em;
+      font-weight: 500;
+    }
+    .caption {
+      margin-top: 4px;
+      font-size: 0.8125em;
+      color: var(--secondary-text-color);
+    }
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875em;
+      color: var(--secondary-text-color);
+      cursor: pointer;
+    }
+    .switch input {
+      appearance: none;
+      position: relative;
+      width: 36px;
+      height: 20px;
+      margin: 0;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--primary-text-color) 25%, transparent);
+      cursor: pointer;
+    }
+    .switch input::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.15s;
+    }
+    .switch input:checked {
+      background: var(--primary-color);
+    }
+    .switch input:checked::before {
+      transform: translateX(16px);
+    }
+    input:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
+    .levels {
+      margin: 0;
+      font-size: 0.8125em;
+      color: var(--secondary-text-color);
+    }
+    .day {
+      min-width: 44px;
+      justify-content: center;
+      padding: 0 10px;
     }
     .schedule .hint {
       margin: 8px 0 0;
       font-size: 0.875em;
       color: var(--secondary-text-color);
     }
-    .chip:hover {
+    .chip:not(.on):hover {
       background: var(--secondary-background-color);
     }
     .chip:focus-visible {

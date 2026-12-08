@@ -34,6 +34,7 @@ describe('card shell', () => {
       'lmc-status',
       'lmc-car',
       'lmc-active',
+      'lmc-heating',
       'lmc-quick-actions',
       'lmc-presets',
       'lmc-charges',

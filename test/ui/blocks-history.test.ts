@@ -266,3 +266,20 @@ describe('lmc-charges', () => {
     expect((await mount('lmc-v2l', none)).shadowRoot!.querySelector('.v2l')).toBeNull();
   });
 });
+
+describe('recap', () => {
+  it('a tap on a trip opens and closes its details', async () => {
+    const hass = fakeHass();
+    hass.callWS = vi.fn().mockResolvedValue(wsResponse(HOME_TO_WORK, tripAt));
+    const el = await mount('lmc-trips', hass);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector('.toggle')).not.toBeNull());
+    const toggle = () => el.shadowRoot!.querySelector<HTMLButtonElement>('.toggle')!;
+    toggle().click();
+    await el.updateComplete;
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(el.shadowRoot!.querySelector('.recap')!.textContent).toContain('Average speed');
+    toggle().click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.recap')).toBeNull();
+  });
+});

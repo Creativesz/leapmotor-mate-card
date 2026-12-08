@@ -87,11 +87,18 @@ the visual editor:
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Active now**: one row of chips with only what is switched on at this moment: the climate with its target temperature and fan level, heated or ventilated seats (with their level), heated steering wheel and heated mirrors. A tap on a chip switches that one off. When nothing is on it says so.
+- **Heating**: sliders for the driver seat, passenger seat (off, 1, 2, 3) and the steering wheel.
+  Seat levels go through the Mate add-on, so for other users than administrators the seat sliders
+  are off or 3. The steering wheel is off or 2: Mate cannot set its level 1 from a distance. After a
+  change the sliders wait until the car answers.
 - **Charge limit**: under the last charge, a slider for the car's charge limit (50–100 %). It is sent when you let go; the car confirms after a minute or so, and the slider shows the value you asked for until then.
 - **Per month**: distance, kWh charged, cost and consumption of this month beside the previous one.
   It comes from the Mate add-on, so it shows for administrators. Costs are Mate's figures, written in
   Home Assistant's currency. The charge limit also shows the car's charging plan when one is on.
-- Tap the battery percentage or the range for its history graph.
+- Tap the battery percentage, range, state, speed or gear for its history, and a trip or charge for
+  its recap.
+- After a command all command buttons and sliders wait 30 seconds, or as long as a preset is
+  sending, because the car takes one at a time. This is per phone or browser.
 - **Quick actions**: choose the buttons under the car and their order.
 - **Climate presets**: buttons that send several settings in one tap. The card starts with five:
   **Winter morning** (22 °C, quick heat, heated driver seat and steering wheel), **Cool down**
@@ -104,6 +111,12 @@ the visual editor:
   climate mode, **How long**. "Driver seat heating on for 10 minutes" or "Open windows for 2
   minutes" is one step; Home Assistant switches it off or closes it again afterwards. Under the
   steps, **What happens** shows what runs right away and what runs after how many minutes.
+- The car takes one command at a time, so the steps of a preset are sent 30 seconds apart: the
+  first at once, the rest by Home Assistant. A preset of four steps takes a minute and a half.
+- Heating in a preset goes on at level 3 (seats) or 2 (steering wheel). Drag the steps to choose
+  the order they are sent in.
+- Heating and climate steps the car does not confirm are sent once more and then reported in a
+  Home Assistant notification; the preset carries on.
 - After a windows or sunshade step the card waits up to 90 seconds for the car to report that the
   windows or sunshade actually moved. If it does not, the preset stops there and says so.
 - What runs later is done by Home Assistant, so the windows also close when you close the app or
@@ -135,7 +148,7 @@ All options:
 | `car_color`     | per model                                                 | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                                                                                                                                      |
 | `colors`        | from the style                                            | Own colours as `#rrggbb`: `accent` (the highlight colour: lit buttons, links such as "All", the battery while charging, presets without their own colour), `background` (the card), `surface` (the panels), `text`; also `ok`, `warning`, `alert`, `radius` (px) and `glow: false`.           |
 | `animations`    | off                                                       | A moving shine over the battery bar while charging. Never moves when the device asks for reduced motion.                                                                                                                                                                                      |
-| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `month`, `location`.                                                                                                                                                 |
+| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `heating`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `month`, `location`.                                                                                                                                      |
 | `quick_actions` | `lock`, `find_car`, `trunk`, `windows`, `preheat_battery` | Any of: `lock`, `trunk`, `windows`, `sunshade` (each one button that shows the state and does the opposite: green locked, orange not locked or open), `find_car`, `preheat_battery`, `unlock_charge_cable`. Older ids such as `unlock`, `open_trunk` or `close_windows` mean the same button. |
 | `trips_count`   | `5`                                                       | How many recent trips to show. For an administrator the trips and their kWh/100km come from the Mate add-on (measured by the car); otherwise the card works them out from the history.                                                                                                        |
 | `charges_count` | `3`                                                       | How many charge sessions to show. For an administrator they come from the Mate add-on, including charges added by hand there.                                                                                                                                                                 |
@@ -186,8 +199,8 @@ card for the same car without them would remove them.
 
 ## Presets with a time limit
 
-The end of a step with a time limit runs in Home Assistant itself, not in your browser. Home
-Assistant waits and then switches it off or closes it, so **Hot car** closes the windows after two
+Everything after a preset's first step, including the end of a step with a time limit, runs in Home
+Assistant itself, not in your browser. Home Assistant waits and then sends it, so **Hot car** closes the windows after two
 minutes even when you have closed the app. If the car does not confirm a windows or sunshade step, Home
 Assistant sends it once more; if the car still does not confirm it, it stops and leaves a
 notification in Home Assistant.
@@ -197,7 +210,7 @@ Normally there is nothing to set up:
 - For an administrator, Home Assistant runs the steps straight away.
 - For other users, Home Assistant needs a small helper script, `script.leapmotor_mate_card_steps`.
   The card adds it to your scripts by itself the first time an administrator opens a dashboard
-  with the card. Until then, a preset with a time limit sends nothing for other users and says why, so
+  with the card. Until then, a preset with more than one step sends nothing for other users and says why, so
   windows never open without something to close them.
 
 If Home Assistant restarts in the meantime, what was still to come does not run.
@@ -219,7 +232,7 @@ error under **Climate presets**. Add the script once by hand:
 
 ```yaml
 alias: Leapmotor Mate card steps
-description: Made by the Leapmotor Mate card. Runs the steps of a climate preset after a wait, so they also finish when the dashboard is closed. If the car does not confirm a windows or sunshade step after two tries, it stops and leaves a notification.
+description: Made by the Leapmotor Mate card. Runs the steps of a climate preset after a wait, so they also finish when the dashboard is closed. A step the car does not confirm is sent once more and then reported in a notification; for windows and sunshade it also stops there.
 mode: parallel
 icon: mdi:car-clock
 fields:
@@ -235,19 +248,21 @@ sequence:
           then:
             - delay: '{{ (([repeat.item.wait | float(0), 10] | min) * 60) | int }}'
           else:
-            - action: '{{ repeat.item.action }}'
-              target: '{{ repeat.item.target }}'
-              data: '{{ repeat.item.data | default({}) }}'
+            - if: '{{ not repeat.item.verify | default(false) }}'
+              then:
+                - action: '{{ repeat.item.action }}'
+                  target: '{{ repeat.item.target }}'
+                  data: '{{ repeat.item.data | default({}) }}'
             - if: '{{ repeat.item.check is defined }}'
               then:
-                - wait_template: '{{ is_state(repeat.item.check.entity_id, repeat.item.check.state) }}'
+                - wait_template: '{{ states(repeat.item.check.entity_id) in repeat.item.check.states }}'
                   timeout: 90
                 - if: '{{ not wait.completed }}'
                   then:
                     - action: '{{ repeat.item.action }}'
                       target: '{{ repeat.item.target }}'
                       data: '{{ repeat.item.data | default({}) }}'
-                    - wait_template: '{{ is_state(repeat.item.check.entity_id, repeat.item.check.state) }}'
+                    - wait_template: '{{ states(repeat.item.check.entity_id) in repeat.item.check.states }}'
                       timeout: 90
                     - if: '{{ not wait.completed }}'
                       then:
@@ -256,8 +271,10 @@ sequence:
                             title: '{{ name }}'
                             message: '{{ repeat.item.check.failed }}'
                             notification_id: leapmotor_mate_card_steps
-                        - stop: The car did not confirm the step
-                          error: true
+                        - if: '{{ repeat.item.check.stop }}'
+                          then:
+                            - stop: The car did not confirm the step
+                              error: true
 ```
 
 </details>

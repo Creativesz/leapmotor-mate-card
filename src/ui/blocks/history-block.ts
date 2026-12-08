@@ -37,6 +37,7 @@ export abstract class HistoryBlock<Row> extends LitElement {
     config: { attribute: false },
     _rows: { state: true },
     _error: { state: true },
+    _open: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -53,6 +54,38 @@ export abstract class HistoryBlock<Row> extends LitElement {
   protected abstract readonly kind: 'trips' | 'charges';
   protected abstract count(config: LmcConfig | undefined): number;
   protected abstract detect(series: Series, ents: VehicleEntities, capacity: Capacity): Row[];
+  /** The row whose recap is open, by its start time. */
+  private _open?: number;
+
+  /** What the recap of a row shows: translation key under `recap.` and the value, if known. */
+  protected abstract recap(hass: HomeAssistant, row: Row): [string, string | null][];
+
+  private _item(hass: HomeAssistant, ents: VehicleEntities, r: Row, estimate: TemplateResult) {
+    const start = (r as { start: number }).start;
+    const open = this._open === start;
+    return html`<li class="row">
+      <button
+        class="toggle"
+        aria-expanded=${String(open)}
+        @click=${() => (this._open = open ? undefined : start)}
+      >
+        ${this.renderRow(hass, ents, r, estimate)}
+      </button>
+      ${
+        open
+          ? html`<dl class="recap">
+              ${this.recap(hass, r).map(([key, value]) =>
+                value === null
+                  ? nothing
+                  : html`<dt>${t(hass, `recap.${key}`)}</dt>
+                      <dd>${value}</dd>`,
+              )}
+            </dl>`
+          : nothing
+      }
+    </li>`;
+  }
+
   /** One row: `main` is the place and the headline figure, `sub` the time and the details. */
   protected abstract renderRow(
     hass: HomeAssistant,
@@ -128,9 +161,7 @@ export abstract class HistoryBlock<Row> extends LitElement {
           ? nothing
           : rows.length
             ? html`<ul>
-                ${rows.map(
-                  (r) => html`<li class="row">${this.renderRow(hass, ents, r, estimate)}</li>`,
-                )}
+                ${rows.map((r) => this._item(hass, ents, r, estimate))}
               </ul>`
             : html`<p class="empty">${t(hass, `${this.kind}.empty`)}</p>`
       }
@@ -149,6 +180,29 @@ export abstract class HistoryBlock<Row> extends LitElement {
       .row {
         padding: 8px 0;
         border-top: 1px solid var(--lmc-line);
+      }
+      .toggle {
+        display: block;
+        width: 100%;
+        text-align: left;
+      }
+      .recap {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 16px;
+        margin: 8px 0 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--lmc-surface-2);
+        font-size: 0.8125em;
+      }
+      .recap dt {
+        color: var(--lmc-c-muted);
+      }
+      .recap dd {
+        margin: 0;
+        text-align: right;
+        font-weight: 600;
       }
       .row:first-child {
         border-top: 0;

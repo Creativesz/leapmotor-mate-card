@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.11.0
+
+- **Fixed: presets did not switch everything on.** Their commands went out 1.5 seconds apart, while
+  the car takes one at a time and dropped the earlier ones. They are now 30 seconds apart, sent by
+  Home Assistant after the first, so you can close the app. Existing schedules are updated when an
+  administrator opens the dashboard.
+- New block **Heating**: sliders for seat heating (off, 1, 2, 3) and the steering wheel (off, 2).
+  Seat levels need the Mate add-on (administrators). If you set `blocks` yourself, switch it on under
+  **What to show**.
+- The preset editor has sliders, switches and buttons instead of dropdowns, so no names are cut off.
+- **Drag the steps** of a preset to choose the order they are sent in.
+- **Check and retry**: when the car does not report that heating, climate, windows or the sunshade
+  changed, the command is sent once more, then reported in a notification (presets) or under the
+  sliders. The helper script is updated when an administrator opens the dashboard.
+- **Lockout**: after a command the other command buttons and sliders wait 30 seconds, or as long as
+  a preset is sending.
+- Tap a trip or charge for its **recap**; tap state, speed or gear for their history.
+
 ## v0.10.0
 
 - **Charge costs**: each charge shows what it cost, as Mate has it.

@@ -2,7 +2,8 @@ import { LitElement, css, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig, Preset, PresetStep, StepState } from '../../types';
 import type { VehicleEntities } from '../../core/resolve';
-import { runSteps, timeline, undoOf } from '../../core/commands';
+import { burstMs, runSteps, timeline, undoOf } from '../../core/commands';
+import { LockWatch, lock, locked } from '../../core/lock';
 import { ensureScript, needsScript, scriptRunner } from '../../core/ha-script';
 import { t } from '../../core/i18n';
 import { convert } from '../../core/units';
@@ -81,6 +82,7 @@ export class LmcPresets extends LitElement {
   config?: LmcConfig;
   private _run?: Run;
   private _busy = false;
+  protected readonly lockWatch = new LockWatch(this);
   private _closeTimer?: ReturnType<typeof setTimeout>;
 
   disconnectedCallback() {
@@ -99,7 +101,7 @@ export class LmcPresets extends LitElement {
   private async _tap(preset: Preset) {
     const hass = this.hass!;
     // Busy before asking, so a double tap cannot open two dialogs or start two runs.
-    if (this._busy) return;
+    if (this._busy || locked()) return;
     this._busy = true;
     try {
       if (
@@ -108,6 +110,9 @@ export class LmcPresets extends LitElement {
       )
         return;
       clearTimeout(this._closeTimer);
+      lock(burstMs(preset.steps, this.ents!));
+      // An older helper script cannot check the new steps, so update it first.
+      await ensureScript(hass);
       let last: StepState[] = [];
       const run = scriptRunner(hass);
       const ok = await runSteps(
@@ -154,7 +159,7 @@ export class LmcPresets extends LitElement {
             >
             <span
               >${t(hass, 'presets.later', {
-                minutes: numText(hass, l.at, 0),
+                minutes: numText(hass, l.at, Number.isInteger(l.at) ? 0 : 1),
                 step: stepName(hass, l.step),
               })}</span
             >
@@ -173,6 +178,7 @@ export class LmcPresets extends LitElement {
           (p) =>
             html`<button
               class="preset"
+              ?disabled=${locked()}
               style=${styleMap(p.color ? { '--lmc-preset-color': p.color } : {})}
               aria-label=${p.schedule?.time ? `${p.name}, ${scheduleText(hass, p)}` : p.name}
               title=${p.schedule?.time ? scheduleText(hass, p) : nothing}
@@ -241,6 +247,10 @@ export class LmcPresets extends LitElement {
         background: var(--lmc-surface-2);
         font-size: 0.875em;
         font-weight: 500;
+      }
+      .preset:disabled {
+        opacity: 0.5;
+        cursor: default;
       }
       .when {
         display: inline-flex;

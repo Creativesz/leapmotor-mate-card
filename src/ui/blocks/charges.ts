@@ -6,8 +6,8 @@ import type { Series } from '../../core/history';
 import { detectCharges, type ChargeSession } from '../../core/charges';
 import { fetchMateCharges } from '../../core/mate-trips';
 import { t } from '../../core/i18n';
-import { DASH, dateTimeText, fmt, hoursMinutes, money, moreInfo } from './format';
-import { HistoryBlock, numOrDash, place, type Capacity } from './history-block';
+import { DASH, dateTimeText, fmt, hoursMinutes, money, moreInfo, numText } from './format';
+import { HistoryBlock, durationText, numOrDash, place, type Capacity } from './history-block';
 
 const chevron = svg`<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none"
   stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
@@ -70,6 +70,28 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
         }
       </p>
     </div>`;
+  }
+
+  protected recap(hass: HomeAssistant, r: ChargeSession): [string, string | null][] {
+    const kwh = r.kwhAdded ?? r.kwhFromSoc;
+    const kw = (n: number | null) => (n === null ? null : `${numText(hass, n, 1)} kW`);
+    const cost = r.cost ?? null;
+    return [
+      ['start', dateTimeText(hass, r.start)],
+      ['end', r.ongoing ? null : dateTimeText(hass, r.end)],
+      ['duration', durationText(hass, r.durationMin)],
+      ['energy', kwh === null ? null : `${numText(hass, kwh, 1)} kWh`],
+      [
+        'battery',
+        r.socFrom === null || r.socTo === null
+          ? null
+          : `${numText(hass, r.socFrom, 0)} → ${numText(hass, r.socTo, 0)} %`,
+      ],
+      ['avg_power', kw(r.avgKw)],
+      ['peak_power', kw(r.peakKw)],
+      ['cost', cost === null ? null : money(hass, cost)],
+      ['price', cost === null || !kwh ? null : `${money(hass, cost / kwh)}/kWh`],
+    ];
   }
 
   protected renderRow(

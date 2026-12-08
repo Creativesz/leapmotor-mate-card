@@ -1,3 +1,4 @@
+import { LockWatch, lock, locked } from '../../core/lock';
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { num, type VehicleEntities } from '../../core/resolve';
@@ -26,6 +27,7 @@ export class LmcChargeLimit extends LitElement {
   private _value: number | null = null;
   private _status: '' | 'sent' | 'failed' = '';
   private _timer?: ReturnType<typeof setTimeout>;
+  protected readonly lockWatch = new LockWatch(this);
   private _window: ChargeWindow | null = null;
 
   updated() {
@@ -54,6 +56,7 @@ export class LmcChargeLimit extends LitElement {
     const id = ents?.charge_limit;
     const value = Number((e.target as HTMLInputElement).value);
     this._value = value;
+    lock();
     clearTimeout(this._timer);
     this._timer = setTimeout(() => (this._value = null), PENDING_MS);
     try {
@@ -91,6 +94,7 @@ export class LmcChargeLimit extends LitElement {
         .max=${String(max)}
         .step=${String(step)}
         .value=${String(shown)}
+        ?disabled=${locked()}
         @input=${this._drag}
         @change=${(e: Event) => void this._set(e)}
       />

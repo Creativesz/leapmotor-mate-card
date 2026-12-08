@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NEEDS_CONFIRM,
+  burstMs,
   quickActionCall,
   runSteps,
   scriptSteps,
@@ -36,28 +37,29 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('runSteps', () => {
-  it('runs the Winter morning preset in order, 1500 ms apart', async () => {
+  it('sends the first command now and the rest 30 s apart through Home Assistant', async () => {
     const hass = fakeHass();
-    const call = vi.mocked(hass.callService);
+    const run = vi.fn().mockResolvedValue(undefined);
     const updates: StepState[][] = [];
-    const done = runSteps(hass, WINTER, entsOf(hass), (s) => updates.push(s));
-
-    await vi.advanceTimersByTimeAsync(0);
-    expect(call).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1499);
-    expect(call).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(call).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(await done).toBe(true);
-
-    expect(call.mock.calls).toEqual([
+    const ok = await runSteps(hass, WINTER, entsOf(hass), (s) => updates.push(s), {
+      handOff: { run, name: 'Winter', failed: () => '' },
+    });
+    expect(ok).toBe(true);
+    expect(vi.mocked(hass.callService).mock.calls).toEqual([
       ['number', 'set_value', { value: 21 }, { entity_id: `number.${P}_ac_target_temperature` }],
-      ['number', 'set_value', { value: 3 }, { entity_id: `number.${P}_fan_level` }],
-      ['button', 'press', undefined, { entity_id: `button.${P}_driver_seat_heat_on` }],
-      ['button', 'press', undefined, { entity_id: `button.${P}_steering_heat_on` }],
     ]);
-    expect(updates[updates.length - 1]).toEqual(['done', 'done', 'done', 'done']);
+    const sent = run.mock.calls[0][0] as {
+      steps: { wait?: number; target?: { entity_id: string } }[];
+    };
+    expect(sent.steps.map((x) => x.wait ?? x.target!.entity_id)).toEqual([
+      0.5,
+      `number.${P}_fan_level`,
+      0.5,
+      `button.${P}_driver_seat_heat_on`,
+      0.5,
+      `button.${P}_steering_heat_on`,
+    ]);
+    expect(updates[updates.length - 1]).toEqual(['done', 'handed', 'handed', 'handed']);
   });
 
   it('windows that do not move fail the step and stop the rest', async () => {
@@ -70,7 +72,7 @@ describe('runSteps', () => {
       { type: 'target_temp', value: 16 },
     ];
     const done = runSteps(hass, steps, entsOf(hass), (st, e) => (updates.push(st), (error = e)), {
-      delayMs: 0,
+      handOff: { run: vi.fn(), name: 'x', failed: () => '' },
       checkMs: 5000,
     });
     await vi.advanceTimersByTimeAsync(6000);
@@ -101,7 +103,6 @@ describe('runSteps', () => {
       { type: 'windows', open: false },
     ];
     const done = runSteps(hass, steps, entsOf(hass), (s) => updates.push(s), {
-      delayMs: 0,
       handOff: { run, name: 'Hot car', failed: () => 'not closed' },
     });
     await vi.advanceTimersByTimeAsync(1000);
@@ -122,6 +123,8 @@ describe('runSteps', () => {
               check: {
                 entity_id: `binary_sensor.${P}_any_window`,
                 state: 'off',
+                states: ['off'],
+                stop: true,
                 failed: 'not closed',
               },
             },
@@ -156,16 +159,23 @@ describe('runSteps', () => {
       { type: 'target_temp', value: 20 },
     ];
     const done = runSteps(hass, steps, entsOf(hass), (s) => updates.push(s), {
-      delayMs: 0,
       handOff: { run, name: 'Seat', failed: () => '' },
     });
     await vi.advanceTimersByTimeAsync(1000);
     expect(await done).toBe(true);
-    expect(call).toHaveBeenCalledTimes(2);
+    expect(call).toHaveBeenCalledTimes(1);
     const sent = run.mock.calls[0][0] as { steps: { wait?: number; action?: string }[] };
-    // 10 minutes, then the heat-off switch call
-    expect(sent.steps.map((x) => x.wait ?? x.action)).toEqual([10, 'button.press']);
-    expect(updates[updates.length - 1]).toEqual(['done', 'done']);
+    // First a check of the heat just sent, the temperature half a minute later, the heat-off
+    // ten minutes after the tap.
+    expect(sent.steps[0]).toMatchObject({ verify: true, check: { states: ['1', '2', '3'] } });
+    expect(sent.steps.map((x) => x.wait ?? x.action)).toEqual([
+      'button.press',
+      0.5,
+      'number.set_value',
+      9.5,
+      'button.press',
+    ]);
+    expect(updates[updates.length - 1]).toEqual(['done', 'handed']);
   });
 
   it('timeline orders undos by time, chunks long gaps and caps a duration at 30 min', () => {
@@ -175,13 +185,23 @@ describe('runSteps', () => {
       { type: 'heat', target: 'driver_seat', on: true, minutes: 45 },
     ];
     const { now, later } = timeline(steps, ents);
-    expect(now).toEqual([true, true]);
+    expect(now).toEqual([true, false]);
     expect(later.map((l) => [l.at, l.index])).toEqual([
+      [0.5, 1],
       [2, 0],
       [30, 1],
     ]);
     const out = scriptSteps(later, ents, { run: vi.fn(), name: 'x', failed: () => '' });
-    expect(out.map((x) => ('wait' in x ? x.wait : 'act'))).toEqual([2, 'act', 10, 10, 8, 'act']);
+    expect(out.map((x) => ('wait' in x ? x.wait : 'act'))).toEqual([
+      0.5,
+      'act',
+      1.5,
+      'act',
+      10,
+      10,
+      8,
+      'act',
+    ]);
   });
 
   it('undoOf: on becomes off, open becomes close, settings have none', () => {
@@ -231,18 +251,18 @@ describe('runSteps', () => {
     ]);
   });
 
-  it('stops at a rejected call: failed, rest skipped, returns false', async () => {
+  it('a rejected first call: failed, rest skipped, nothing handed over', async () => {
     const hass = fakeHass();
-    const call = vi.mocked(hass.callService);
-    call.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('boom'));
+    vi.mocked(hass.callService).mockRejectedValueOnce(new Error('boom'));
+    const run = vi.fn();
     const onUpdate = vi.fn();
-    const done = runSteps(hass, WINTER, entsOf(hass), onUpdate);
-    await vi.advanceTimersByTimeAsync(10000);
-
-    expect(await done).toBe(false);
-    expect(call).toHaveBeenCalledTimes(2);
-    expect(onUpdate).toHaveBeenLastCalledWith(['done', 'failed', 'skipped', 'skipped'], {
-      index: 1,
+    const ok = await runSteps(hass, WINTER, entsOf(hass), onUpdate, {
+      handOff: { run, name: 'x', failed: () => '' },
+    });
+    expect(ok).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+    expect(onUpdate).toHaveBeenLastCalledWith(['failed', 'skipped', 'skipped', 'skipped'], {
+      index: 0,
       message: 'boom',
     });
   });
@@ -251,7 +271,9 @@ describe('runSteps', () => {
     const hass = fakeHass();
     vi.mocked(hass.callService).mockRejectedValueOnce({ code: 'x', message: 'boom' });
     const onUpdate = vi.fn();
-    const done = runSteps(hass, WINTER, entsOf(hass), onUpdate);
+    const done = runSteps(hass, WINTER, entsOf(hass), onUpdate, {
+      handOff: { run: vi.fn(), name: 'x', failed: () => '' },
+    });
     await vi.advanceTimersByTimeAsync(10000);
 
     expect(await done).toBe(false);
@@ -268,7 +290,9 @@ describe('runSteps', () => {
     const hass = fakeHass();
     vi.mocked(hass.callService).mockRejectedValueOnce(err);
     const onUpdate = vi.fn();
-    const done = runSteps(hass, WINTER, entsOf(hass), onUpdate);
+    const done = runSteps(hass, WINTER, entsOf(hass), onUpdate, {
+      handOff: { run: vi.fn(), name: 'x', failed: () => '' },
+    });
     await vi.advanceTimersByTimeAsync(10000);
 
     expect(await done).toBe(false);
@@ -287,15 +311,18 @@ describe('runSteps', () => {
       { type: 'heat', target: 'passenger_seat', on: true },
       { type: 'recirculation', on: false },
     ];
-    const done = runSteps(hass, steps, entsOf(hass), (s) => updates.push(s));
-    await vi.advanceTimersByTimeAsync(10000);
+    const run = vi.fn().mockResolvedValue(undefined);
+    const ok = await runSteps(hass, steps, entsOf(hass), (s) => updates.push(s), {
+      handOff: { run, name: 'x', failed: () => '' },
+    });
 
-    expect(await done).toBe(true);
+    expect(ok).toBe(true);
     expect(updates[0]).toEqual(['pending', 'skipped', 'pending']);
-    expect(updates[updates.length - 1]).toEqual(['done', 'skipped', 'done']);
-    expect(call).toHaveBeenCalledTimes(2);
-    expect(call).toHaveBeenLastCalledWith('switch', 'turn_off', undefined, {
-      entity_id: `switch.${P}_air_recirculation`,
+    expect(updates[updates.length - 1]).toEqual(['done', 'skipped', 'handed']);
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0][0].steps[1]).toMatchObject({
+      action: 'switch.turn_off',
+      target: { entity_id: `switch.${P}_air_recirculation` },
     });
   });
 });
@@ -343,5 +370,16 @@ describe('waitForState', () => {
     expect(await hit).toBe(true);
     await vi.advanceTimersByTimeAsync(5000);
     expect(await miss).toBe(false);
+  });
+});
+
+describe('lockout', () => {
+  it('lasts as long as the commands go out back to back, not the timed ends', () => {
+    const ents = entsOf(fakeHass());
+    expect(burstMs([{ type: 'preheat_battery' }], ents)).toBe(30000);
+    expect(burstMs(WINTER, ents)).toBe(120000);
+    expect(burstMs([{ type: 'heat', target: 'driver_seat', on: true, minutes: 20 }], ents)).toBe(
+      30000,
+    );
   });
 });

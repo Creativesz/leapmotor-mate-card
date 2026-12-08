@@ -140,6 +140,26 @@ async function mateGet(hass: HomeAssistant) {
   };
 }
 
+/**
+ * Sets a front seat's heating (0–3) through Mate, whose Home Assistant buttons only know off and 3.
+ * shortcut: goes to the car selected in Mate; pass the car along once someone has two.
+ */
+export async function setMateSeat(
+  hass: HomeAssistant,
+  position: 'driver' | 'copilot',
+  level: number,
+): Promise<void> {
+  const base = await mateIngressBase(hass);
+  if (!base) throw new Error('no Mate');
+  const r = await fetch(`${base}api/seat/heat/${position}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    body: new URLSearchParams({ level: String(level) }),
+  });
+  // Mate also answers 200 when the car or cloud refuses; only success has the tick.
+  if (!r.ok || !(await r.text()).includes('✓')) throw new Error('refused');
+}
+
 /** Mate's own charges, or null when the add-on cannot be reached. */
 export async function fetchMateCharges(hass: HomeAssistant): Promise<ChargeSession[] | null> {
   const get = await mateGet(hass);

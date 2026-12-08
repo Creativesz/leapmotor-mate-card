@@ -37,6 +37,26 @@ export class LmcTrips extends HistoryBlock<Trip> {
     return fetchMateTrips(hass, this.count(this.config));
   }
 
+  protected recap(hass: HomeAssistant, r: Trip): [string, string | null][] {
+    const [distance, unit] = convert(hass, r.distanceKm, 'km');
+    const [speed] = convert(
+      hass,
+      r.durationMin > 0 ? r.distanceKm / (r.durationMin / 60) : 0,
+      'km',
+    );
+    const c = r.consumption && efficiency(hass, r.consumption);
+    return [
+      ['start', dateTimeText(hass, r.start)],
+      ['end', r.ongoing ? null : dateTimeText(hass, r.end)],
+      ['duration', durationText(hass, r.durationMin)],
+      ['distance', `${numText(hass, distance, 1)} ${unit}`],
+      ['speed', r.durationMin > 0 ? `${numText(hass, speed, 0)} ${unit}/h` : null],
+      ['energy', r.kwhUsed === null ? null : `${numText(hass, r.kwhUsed, 1)} kWh`],
+      ['consumption', c ? `${numText(hass, c.value, 1)} ${c.unit}` : null],
+      ['battery', r.socUsed === null ? null : `−${numText(hass, r.socUsed, 0)} %`],
+    ];
+  }
+
   protected renderRow(
     hass: HomeAssistant,
     ents: VehicleEntities,
