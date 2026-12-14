@@ -5,7 +5,7 @@ import { num, str, type VehicleEntities } from '../../core/resolve';
 import { NEEDS_CONFIRM, quickActionCall, waitForState } from '../../core/commands';
 import type { LogicalKey } from '../../core/keys';
 import { carColorHex } from '../../core/colors';
-import { mateIngressBase } from '../../core/mate-image';
+import { carPhoto } from '../../core/photos';
 import { t } from '../../core/i18n';
 import { toBar } from '../../core/units';
 import { DASH, blockStyles, carName, confirm, fmt, moreInfo, reading, statusKey } from './format';
@@ -58,7 +58,6 @@ export class LmcCar extends LitElement {
     ents: { attribute: false },
     config: { attribute: false },
     _lockPending: { state: true },
-    _mate: { state: true },
     _photoFailed: { state: true },
   };
 
@@ -66,40 +65,15 @@ export class LmcCar extends LitElement {
   ents?: VehicleEntities;
   config?: LmcConfig;
   private _lockPending = false;
-  /** Mate add-on ingress base: undefined until looked up, null when there is none. */
-  private _mate?: string | null;
   private _photoFailed?: string;
-
-  updated() {
-    if (this.hass && this._mate === undefined && this._source() === 'mate') {
-      this._mate = null;
-      void mateIngressBase(this.hass).then((b) => (this._mate = b));
-    }
-  }
-
-  /** `image`: unset or 'mate' = the Mate add-on's picture, 'drawing' = the diagram, else a URL. */
-  private _source(): 'mate' | 'drawing' | 'url' {
+  /** `image`: unset = Leapmotor's photo, 'drawing' = the diagram, else a URL. */
+  private _photoUrl(): { url: string; credit: boolean } | undefined {
     const img = this.config?.image;
-    return !img || img === 'mate' ? 'mate' : img === 'drawing' ? 'drawing' : 'url';
-  }
-
-  private _photoUrl(hass: HomeAssistant, ents: VehicleEntities): string | undefined {
-    const src = this._source();
-    if (src === 'url') return this.config!.image;
-    if (src !== 'mate' || !this._mate) return undefined;
-    // Mate draws open doors, trunk and the charge cable; a new query per state refetches it.
-    const keys: LogicalKey[] = [
-      'door_front_left',
-      'door_front_right',
-      'door_rear_left',
-      'door_rear_right',
-      'trunk',
-      'charging',
-      'plug_connected',
-      'any_window',
-    ];
-    const s = keys.map((k) => (str(hass, ents[k]) === 'on' ? 1 : 0)).join('');
-    return `${this._mate}api/car-picture?still=1&s=${s}`;
+    if (img === 'drawing') return undefined;
+    // 'mate' is what cards from before v0.12 have; it means the default now.
+    if (img && img !== 'mate') return { url: img, credit: false };
+    const url = this.config && carPhoto(this.config);
+    return url ? { url, credit: true } : undefined;
   }
 
   private async _tapLock(id: string) {
@@ -264,7 +238,7 @@ export class LmcCar extends LitElement {
     if (!hass || !ents) return nothing;
     const status = statusKey(hass, ents);
     const name = carName(hass, ents, config);
-    const photo = this._photoUrl(hass, ents);
+    const photo = this._photoUrl();
     return html`<div class="block">
       <div class="chips">
         ${this._chips(hass, ents).map(
@@ -278,10 +252,16 @@ export class LmcCar extends LitElement {
         )}
       </div>
       ${
-        photo && photo !== this._photoFailed
-          ? html`<div class="photo">
-              <img src=${photo} alt=${name} @error=${() => (this._photoFailed = photo)} />
-            </div>`
+        photo && photo.url !== this._photoFailed
+          ? html`<div class="photo ${photo.credit ? 'site' : ''}">
+                <img
+                  src=${photo.url}
+                  alt=${name}
+                  referrerpolicy="no-referrer"
+                  @error=${() => (this._photoFailed = photo.url)}
+                />
+              </div>
+              ${photo.credit ? html`<div class="credit">© Leapmotor</div>` : nothing}`
           : this._car(hass, ents)
       }
       <div class="state ${status}">${t(hass, `status.${status}`)}</div>
@@ -341,6 +321,19 @@ export class LmcCar extends LitElement {
         max-width: 100%;
         max-height: 190px;
         object-fit: contain;
+      }
+      /* Their photos have wide margins above and below the car: cut those off. */
+      .photo.site img {
+        width: 100%;
+        max-height: none;
+        aspect-ratio: 5 / 2;
+        object-fit: cover;
+      }
+      .credit {
+        margin-top: -10px;
+        align-self: flex-end;
+        font-size: 0.625em;
+        color: var(--lmc-c-muted);
       }
       /* Soft ground shadow under the picture. */
       .photo::after {

@@ -4,7 +4,6 @@ import type { VehicleEntities } from '../../core/resolve';
 import type { LogicalKey } from '../../core/keys';
 import type { Series } from '../../core/history';
 import { detectTrips, type Trip } from '../../core/trips';
-import { fetchMateTrips } from '../../core/mate-trips';
 import { t } from '../../core/i18n';
 import { MILES_PER_KM, convert, efficiency } from '../../core/units';
 import { DASH, dateTimeText, numText } from './format';
@@ -31,10 +30,6 @@ export class LmcTrips extends HistoryBlock<Trip> {
         value: r.consumption.value * MILES_PER_KM,
       },
     }));
-  }
-
-  protected external(hass: HomeAssistant) {
-    return fetchMateTrips(hass, this.count(this.config));
   }
 
   protected recap(hass: HomeAssistant, r: Trip): [string, string | null][] {
@@ -78,7 +73,7 @@ export class LmcTrips extends HistoryBlock<Trip> {
         <span class="details">
           <span>${durationText(hass, r.durationMin)}</span>
           <span>${c ? `${numText(hass, c.value, 1)} ${c.unit}` : DASH}</span>
-          ${r.measured ? nothing : estimate}
+          ${estimate}
         </span>
       </div>`;
   }

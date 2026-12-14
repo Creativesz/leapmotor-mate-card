@@ -32,14 +32,6 @@ export function fmt(hass: HomeAssistant, id: string | undefined, digits: number)
   return r.unit ? `${r.text} ${r.unit}` : r.text;
 }
 
-/** An amount in Home Assistant's currency. */
-export function money(hass: HomeAssistant, n: number): string {
-  return new Intl.NumberFormat(hass.locale?.language ?? hass.language, {
-    style: 'currency',
-    currency: hass.config?.currency || 'EUR',
-  }).format(n);
-}
-
 export function moreInfo(el: HTMLElement, entityId: string): void {
   el.dispatchEvent(
     new CustomEvent('hass-more-info', { bubbles: true, composed: true, detail: { entityId } }),

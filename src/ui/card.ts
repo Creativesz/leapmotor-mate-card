@@ -21,7 +21,6 @@ export const ALL_BLOCKS: BlockName[] = [
   'charges',
   'v2l',
   'trips',
-  'month',
   'location',
 ];
 export const DEFAULT_BLOCKS: BlockName[] = ALL_BLOCKS.filter((b) => b !== 'v2l');
@@ -41,7 +40,6 @@ const BLOCK_PART: Record<BlockName, [Panel, string]> = {
   charges: ['history', 'lmc-charges'],
   v2l: ['history', 'lmc-v2l'],
   trips: ['history', 'lmc-trips'],
-  month: ['history', 'lmc-month'],
   location: ['location', 'lmc-location'],
 };
 
@@ -59,7 +57,6 @@ const BLOCK_SIZE: Record<BlockName, number> = {
   charges: 5,
   v2l: 1,
   trips: 5,
-  month: 3,
   location: 4,
 };
 

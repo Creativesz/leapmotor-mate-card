@@ -16,8 +16,8 @@ import './toggle-list';
 import './blocks-editor';
 import './presets-editor';
 import { presetsOf } from '../../core/presets';
-import { SCRIPT_CONFIG, SCRIPT_ENTITY, ensureScript, needsScript } from '../../core/ha-script';
-import { requestSync } from '../../core/schedule';
+import { SCRIPT_CONFIG, SCRIPT_ENTITY, needsScript } from '../../core/ha-script';
+import { applySync, planSync, type Change } from '../../core/schedule';
 
 /** Shown in the number fields when unset, matching the blocks' own defaults. */
 const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
@@ -57,9 +57,9 @@ const PLAIN_KEYS = [
   'units',
   'date_format',
 ] as const;
-type ImageMode = 'mate' | 'drawing' | 'url';
+type ImageMode = 'photo' | 'drawing' | 'url';
 const imageMode = (img?: string): ImageMode =>
-  !img || img === 'mate' ? 'mate' : img === 'drawing' ? 'drawing' : 'url';
+  !img || img === 'mate' ? 'photo' : img === 'drawing' ? 'drawing' : 'url';
 
 type FormData = Record<string, unknown>;
 type Rgb = [number, number, number];
@@ -185,7 +185,7 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
         selector: {
           select: {
             mode: 'dropdown',
-            options: (['mate', 'drawing', 'url'] as const).map((m) => ({
+            options: (['photo', 'drawing', 'url'] as const).map((m) => ({
               value: m,
               label: t(hass, `editor.image.${m}`),
             })),
@@ -267,24 +267,73 @@ export class LeapmotorMateCardEditor extends LitElement {
     hass: { attribute: false },
     _config: { state: true },
     _scriptError: { state: true },
-    _scheduleError: { state: true },
+    _syncError: { state: true },
+    _changes: { state: true },
   };
 
   hass?: HomeAssistant;
   private _config?: LmcConfig;
-  /** Why setting up the helper script failed, if it did. */
+  /** Why adding the helper script failed, if it did. */
   private _scriptError?: string;
-  /** Why writing the schedule automations failed, if it did. */
-  private _scheduleError?: string;
+  /** Why the last check or write failed, if it did. */
+  private _syncError?: string;
+  /** What the button would write, waiting for a yes; empty means everything is up to date. */
+  private _changes?: Change[];
 
-  updated() {
-    const hass = this.hass;
-    if (!hass || !this._config) return;
-    const presets = presetsOf(hass, this._config);
-    const res = resolveVehicle(hass, this._config);
-    if (res.ok) requestSync(hass, presets, res.entities, (e) => (this._scheduleError = e));
-    if (this._scriptError !== undefined) return;
-    if (needsScript(presets)) void ensureScript(hass).then((e) => (this._scriptError = e));
+  private async _check() {
+    const hass = this.hass!;
+    const res = resolveVehicle(hass, this._config!);
+    if (!res.ok) return;
+    this._syncError = undefined;
+    try {
+      const presets = presetsOf(hass, this._config!);
+      this._changes = await planSync(hass, presets, res.entities, res.deviceId);
+    } catch (e) {
+      this._syncError = String((e as { message?: string })?.message ?? e);
+    }
+  }
+
+  private async _apply() {
+    const changes = this._changes!;
+    this._changes = undefined;
+    try {
+      await applySync(this.hass!, changes);
+      this._changes = [];
+    } catch (e) {
+      const error = String((e as { message?: string })?.message ?? e);
+      if (changes.some((c) => c.kind === 'script')) this._scriptError = error;
+      else this._syncError = error;
+    }
+  }
+
+  /** The only way the card writes scripts and automations: an admin asks, reads and confirms. */
+  private _sync(hass: HomeAssistant, presets: Preset[]) {
+    const scheduled = Object.values(hass.states).some((s) =>
+      String(s.attributes.id ?? '').startsWith('leapmotor_mate_card_'),
+    );
+    if (!needsScript(presets) && !scheduled) return nothing;
+    if (!hass.user?.is_admin) return html`<p class="help">${t(hass, 'editor.sync_admin')}</p>`;
+    const changes = this._changes;
+    return html`<div class="sync">
+      <p>${t(hass, changes?.length === 0 ? 'editor.sync_done' : 'editor.sync_help')}</p>
+      ${
+        changes?.length
+          ? html`<ul>
+                ${changes.map(
+                  (c) => html`<li>${t(hass, `editor.sync_${c.action}`, { name: c.name })}</li>`,
+                )}
+              </ul>
+              <ha-button class="apply" @click=${() => void this._apply()}>
+                ${t(hass, 'editor.sync_confirm')}
+              </ha-button>
+              <ha-button appearance="plain" @click=${() => (this._changes = undefined)}>
+                ${t(hass, 'editor.sync_cancel')}
+              </ha-button>`
+          : html`<ha-button class="check" @click=${() => void this._check()}>
+              ${t(hass, 'editor.sync_check')}
+            </ha-button>`
+      }
+    </div>`;
   }
 
   /** Only when the card could not set up the helper script itself: what to do by hand. */
@@ -305,9 +354,12 @@ export class LeapmotorMateCardEditor extends LitElement {
 
   setConfig(config: LmcConfig): void {
     this._config = config;
+    // A list made for other settings must not be confirmed.
+    this._changes = undefined;
   }
 
   private _emit(config: LmcConfig) {
+    this._changes = undefined;
     this._config = config;
     this.dispatchEvent(
       new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }),
@@ -346,7 +398,7 @@ export class LeapmotorMateCardEditor extends LitElement {
     if (changed('image_mode')) {
       // Own picture starts empty; the URL field appears and stays until a URL is typed.
       next.image =
-        v.image_mode === 'mate' ? undefined : v.image_mode === 'drawing' ? 'drawing' : 'https://';
+        v.image_mode === 'photo' ? undefined : v.image_mode === 'drawing' ? 'drawing' : 'https://';
     } else if (changed('image_url')) {
       next.image = (v.image_url as string | undefined) || 'https://';
     }
@@ -432,9 +484,9 @@ export class LeapmotorMateCardEditor extends LitElement {
         html`<p class="help">${t(hass, 'editor.presets_help')}</p>
           ${this._scriptNotice(hass)}
           ${
-            this._scheduleError
+            this._syncError
               ? html`<p class="script">
-                  ${t(hass, 'editor.schedule_failed', { error: this._scheduleError })}
+                  ${t(hass, 'editor.schedule_failed', { error: this._syncError })}
                 </p>`
               : nothing
           }
@@ -443,7 +495,8 @@ export class LeapmotorMateCardEditor extends LitElement {
             .presets=${presetsOf(hass, config)}
             .ents=${res.ok ? res.entities : undefined}
             @lmc-change=${(e: CustomEvent<Preset[]>) => this._patch({ presets: e.detail })}
-          ></lmc-presets-editor>`,
+          ></lmc-presets-editor>
+          ${this._sync(hass, presetsOf(hass, config))}`,
       )}
       ${panel('advanced', form('advanced'))}
     `;
@@ -463,6 +516,13 @@ export class LeapmotorMateCardEditor extends LitElement {
       margin: 0;
       color: var(--secondary-text-color);
       font-size: 0.875em;
+    }
+    .sync p,
+    .sync ul {
+      margin: 0 0 8px;
+    }
+    .sync ul {
+      padding-left: 20px;
     }
     .script {
       display: grid;

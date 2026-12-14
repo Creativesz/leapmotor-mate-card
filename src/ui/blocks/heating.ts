@@ -2,8 +2,6 @@ import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { num, type VehicleEntities } from '../../core/resolve';
 import type { LogicalKey } from '../../core/keys';
-import { mateIngressBase } from '../../core/mate-image';
-import { setMateSeat } from '../../core/mate-trips';
 import { LockWatch, lock, locked } from '../../core/lock';
 import { t } from '../../core/i18n';
 import { blockStyles } from './format';
@@ -13,8 +11,6 @@ interface Row {
   sensor: LogicalKey;
   on: LogicalKey;
   off: LogicalKey;
-  /** The seat's name at Mate; the wheel has no levels there. */
-  seat?: 'driver' | 'copilot';
   /** The level the car's "on" button sets. */
   top: number;
 }
@@ -25,7 +21,6 @@ const ROWS: Row[] = [
     sensor: 'seat_heating_driver',
     on: 'driver_seat_heat_on',
     off: 'driver_seat_heat_off',
-    seat: 'driver',
     top: 3,
   },
   {
@@ -33,7 +28,6 @@ const ROWS: Row[] = [
     sensor: 'seat_heating_passenger',
     on: 'passenger_seat_heat_on',
     off: 'passenger_seat_heat_off',
-    seat: 'copilot',
     top: 3,
   },
   // Remotely the wheel only goes off or to level 2 (its level 1 is a button in the car).
@@ -49,13 +43,12 @@ const ROWS: Row[] = [
 /** How long the car gets to report the change before it is sent once more. */
 const BUSY_MS = 45000;
 
-/** Sliders for seat and steering wheel heating. Sends when released. */
+/** On/off sliders for seat and steering wheel heating: Mate's buttons know no levels. */
 export class LmcHeating extends LitElement {
   static properties = {
     hass: { attribute: false },
     ents: { attribute: false },
     config: { attribute: false },
-    _mate: { state: true },
     _asked: { state: true },
     _note: { state: true },
   };
@@ -63,9 +56,7 @@ export class LmcHeating extends LitElement {
   hass?: HomeAssistant;
   ents?: VehicleEntities;
   config?: LmcConfig;
-  /** Mate can be reached (administrators), so the seats have all three levels. */
-  private _mate = false;
-  private _asked: { row: Row; level: number; levels: boolean } | null = null;
+  private _asked: { row: Row; level: number } | null = null;
   private _note = '';
   private _timer?: ReturnType<typeof setTimeout>;
   protected readonly lockWatch = new LockWatch(this);
@@ -76,40 +67,32 @@ export class LmcHeating extends LitElement {
     this._asked = null;
   }
 
-  updated() {
-    // The lookup is cached, and the same answer does not redraw.
-    if (this.hass) void mateIngressBase(this.hass).then((b) => (this._mate = !!b));
-  }
-
   willUpdate() {
     const a = this._asked;
     if (!a) return;
     const now = num(this.hass!, this.ents?.[a.row.sensor]) ?? 0;
-    if (a.levels ? now === a.level : now > 0 === a.level > 0) {
+    if (now > 0 === a.level > 0) {
       clearTimeout(this._timer);
       this._asked = null;
       this._note = '';
     }
   }
 
-  private async _set(row: Row, levels: boolean, value: number, retry = false) {
+  private async _set(row: Row, value: number, retry = false) {
     const { hass, ents } = this;
-    const level = levels || !value ? value : row.top;
-    this._asked = { row, level, levels };
+    this._asked = { row, level: value ? row.top : 0 };
     this._note = t(hass!, retry ? 'heating.retry' : 'qa.waiting');
     lock();
     clearTimeout(this._timer);
     this._timer = setTimeout(() => {
-      if (!retry) return void this._set(row, levels, value, true);
+      if (!retry) return void this._set(row, value, true);
       this._asked = null;
       this._note = t(this.hass!, 'step.not_confirmed', { seconds: (BUSY_MS * 2) / 1000 });
     }, BUSY_MS);
     try {
-      if (levels) await setMateSeat(hass!, row.seat!, level);
-      else
-        await hass!.callService('button', 'press', undefined, {
-          entity_id: ents![value ? row.on : row.off]!,
-        });
+      await hass!.callService('button', 'press', undefined, {
+        entity_id: ents![value ? row.on : row.off]!,
+      });
     } catch {
       clearTimeout(this._timer);
       this._asked = null;
@@ -125,7 +108,6 @@ export class LmcHeating extends LitElement {
     return html`<div class="block">
       <h3 class="title">${t(hass, 'heating.title')}</h3>
       ${rows.map((row) => {
-        const levels = this._mate && !!row.seat;
         const level =
           this._asked?.row === row
             ? this._asked.level
@@ -138,14 +120,14 @@ export class LmcHeating extends LitElement {
           <input
             type="range"
             min="0"
-            max=${levels ? row.top : 1}
+            max="1"
             step="1"
-            .value=${String(levels ? level : level ? 1 : 0)}
+            .value=${level ? '1' : '0'}
             aria-label=${label}
             aria-valuetext=${text}
             ?disabled=${!!this._asked || locked()}
             @change=${(e: Event) =>
-              void this._set(row, levels, Number((e.target as HTMLInputElement).value))}
+              void this._set(row, Number((e.target as HTMLInputElement).value))}
           />
         </label>`;
       })}

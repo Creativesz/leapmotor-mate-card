@@ -3,8 +3,8 @@ import type { HomeAssistant, Preset } from '../types';
 /**
  * A preset's steps from its first wait onward run in Home Assistant, so they finish (windows
  * close) even when the dashboard is closed. An admin's browser runs them directly with
- * execute_script; everyone else needs this stored script, which the card installs by itself
- * as soon as an admin opens the dashboard.
+ * execute_script; everyone else needs this stored script, which an admin adds with a button in
+ * the card editor (see schedule.ts). Nothing is written without that.
  */
 export const SCRIPT_ID = 'leapmotor_mate_card_steps';
 export const SCRIPT_ENTITY = `script.${SCRIPT_ID}`;
@@ -101,35 +101,6 @@ export const needsScript = (presets: Preset[]) =>
       p.steps.length > 1 ||
       p.steps.some((s) => 'minutes' in s && !!s.minutes),
   );
-
-let install: Promise<string | undefined> | undefined;
-
-/**
- * Installs or updates the stored script once per page load, when an admin is here.
- * Resolves to the error text if that failed (for example without `script: !include scripts.yaml`).
- */
-export function ensureScript(hass: HomeAssistant): Promise<string | undefined> {
-  if (!hass.user?.is_admin) return Promise.resolve(undefined);
-  const url = `config/script/config/${SCRIPT_ID}`;
-  const exists = !!hass.states[SCRIPT_ENTITY];
-  install ??= (async () => {
-    if (exists) {
-      // One made by hand (in YAML) cannot be read here, and is left alone.
-      const cur = await hass.callApi<{ description?: string }>('GET', url).catch(() => null);
-      if (!cur || cur.description === SCRIPT_CONFIG.description) return;
-    }
-    await hass.callApi('POST', url, SCRIPT_CONFIG);
-  })().then(
-    () => undefined,
-    (e: unknown) => (e as { message?: string })?.message ?? String(e),
-  );
-  return install;
-}
-
-/** For tests. */
-export function resetInstall() {
-  install = undefined;
-}
 
 /**
  * Starts the steps in Home Assistant and resolves once they are under way: through the stored

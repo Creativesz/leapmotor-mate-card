@@ -1,14 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { parseSchedule } from '../../src/ui/blocks/charge-limit';
 import {
+  applySync,
   automationId,
-  requestSync,
-  resetSync,
+  planSync,
   scheduleConfig,
   scheduleText,
 } from '../../src/core/schedule';
 import { resolveVehicle, type VehicleEntities } from '../../src/core/resolve';
 import type { HomeAssistant, Preset } from '../../src/types';
 import { fakeHass } from '../fixtures/hass';
+import { SCRIPT_CONFIG } from '../../src/core/ha-script';
 
 const entsOf = (hass: HomeAssistant): VehicleEntities => {
   const r = resolveVehicle(hass, { type: 'custom:leapmotor-mate-card' });
@@ -26,11 +28,17 @@ const morning: Preset = {
 };
 const admin = () => ({ ...fakeHass(), user: { is_admin: true } }) as HomeAssistant;
 
-beforeEach(() => {
-  vi.useFakeTimers();
-  resetSync();
-});
-afterEach(() => vi.useRealTimers());
+const there = (hass: HomeAssistant, id: string) => {
+  hass.states[`automation.${id}`] = {
+    entity_id: `automation.${id}`,
+    state: 'on',
+    attributes: { id, friendly_name: id },
+    last_changed: '',
+    last_updated: '',
+  } as HomeAssistant['states'][string];
+};
+const writes = (hass: HomeAssistant) =>
+  vi.mocked(hass.callApi).mock.calls.filter(([method]) => method !== 'GET');
 
 describe('scheduled presets', () => {
   it('a schedule becomes an automation that runs every step through the helper script', () => {
@@ -74,57 +82,60 @@ describe('scheduled presets', () => {
     );
   });
 
-  it('an admin writes the automation once, after a pause; others write nothing', async () => {
+  it('planning only reads; applying writes exactly what was listed', async () => {
     const hass = admin();
-    const ents = entsOf(hass);
-    vi.mocked(hass.callApi).mockRejectedValueOnce(new Error('404'));
-    const done = vi.fn();
-    requestSync(hass, [morning], ents, done);
-    requestSync(hass, [morning], ents);
-    await vi.advanceTimersByTimeAsync(2000);
-    const id = automationId(ents, 'winter_morning');
-    expect(hass.callApi).toHaveBeenCalledWith(
-      'POST',
-      `config/automation/config/${id}`,
-      expect.anything(),
-    );
-    expect(done).toHaveBeenCalledWith(undefined);
-    const user = fakeHass();
-    resetSync();
-    requestSync(user, [morning], ents);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(user.callApi).not.toHaveBeenCalled();
+    vi.mocked(hass.callApi).mockRejectedValue(new Error('404'));
+    const changes = await planSync(hass, [morning], entsOf(hass), 'dev1');
+    expect(changes.map((c) => [c.action, c.id])).toEqual([
+      ['create', 'leapmotor_mate_card_steps'],
+      ['create', automationId('dev1', 'winter_morning')],
+    ]);
+    expect(writes(hass)).toHaveLength(0);
+    vi.mocked(hass.callApi).mockResolvedValue(undefined);
+    await applySync(hass, changes);
+    expect(writes(hass).map(([method, url]) => [method, url])).toEqual([
+      ['POST', 'config/script/config/leapmotor_mate_card_steps'],
+      ['POST', 'config/automation/config/leapmotor_mate_card_dev1_winter_morning'],
+    ]);
   });
 
-  it('a removed schedule deletes its automation; nothing scheduled and none there: no calls', async () => {
+  it("offers to delete this car's leftover automations, not another car's", async () => {
+    const hass = admin();
+    there(hass, 'leapmotor_mate_card_dev1_gone');
+    there(hass, 'leapmotor_mate_card_dev2_keep');
+    const changes = await planSync(hass, [], entsOf(hass), 'dev1');
+    expect(changes).toEqual([
+      expect.objectContaining({ action: 'delete', id: 'leapmotor_mate_card_dev1_gone' }),
+    ]);
+  });
+
+  it('nothing to change: an empty list', async () => {
     const hass = admin();
     const ents = entsOf(hass);
-    const id = automationId(ents, 'winter_morning');
-    hass.states['automation.winter'] = {
-      entity_id: 'automation.winter',
-      state: 'on',
-      attributes: { id },
-      last_changed: '',
-      last_updated: '',
+    hass.states['script.leapmotor_mate_card_steps'] = {
+      entity_id: 'script.leapmotor_mate_card_steps',
+      state: 'off',
+      attributes: {},
     } as HomeAssistant['states'][string];
-    requestSync(hass, [{ ...morning, schedule: undefined }], ents);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(hass.callApi).toHaveBeenCalledWith('DELETE', `config/automation/config/${id}`);
-    const clean = admin();
-    resetSync();
-    requestSync(clean, [{ ...morning, schedule: undefined }], entsOf(clean));
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(clean.callApi).not.toHaveBeenCalled();
+    const config = scheduleConfig(hass, morning, ents);
+    vi.mocked(hass.callApi).mockImplementation(async (_m, url) =>
+      url.startsWith('config/script') ? { description: SCRIPT_CONFIG.description } : config,
+    );
+    expect(await planSync(hass, [morning], ents, 'dev1')).toEqual([]);
   });
+});
 
-  it('a failed write is reported', async () => {
-    const hass = admin();
-    vi.mocked(hass.callApi)
-      .mockResolvedValueOnce(null)
-      .mockRejectedValueOnce(new Error('not allowed'));
-    const done = vi.fn();
-    requestSync(hass, [morning], entsOf(hass), done);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(done).toHaveBeenCalledWith('not allowed');
+describe('parseSchedule', () => {
+  it('gives the window only when charging on a schedule is on', () => {
+    const json = (o: object) => JSON.stringify(o);
+    expect(parseSchedule(json({ chargeEnable: 1, starttime: '23:00', endtime: '06:00' }))).toEqual({
+      start: '23:00',
+      end: '06:00',
+    });
+    expect(
+      parseSchedule(json({ chargeEnable: 0, starttime: '23:00', endtime: '06:00' })),
+    ).toBeNull();
+    expect(parseSchedule('not json')).toBeNull();
+    expect(parseSchedule(null)).toBeNull();
   });
 });

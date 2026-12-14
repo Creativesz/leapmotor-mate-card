@@ -4,11 +4,11 @@ import type { HomeAssistant, LmcConfig, Preset, PresetStep, StepState } from '..
 import type { VehicleEntities } from '../../core/resolve';
 import { burstMs, runSteps, timeline, undoOf } from '../../core/commands';
 import { LockWatch, lock, locked } from '../../core/lock';
-import { ensureScript, needsScript, scriptRunner } from '../../core/ha-script';
+import { scriptRunner } from '../../core/ha-script';
 import { t } from '../../core/i18n';
 import { convert } from '../../core/units';
 import { presetsOf } from '../../core/presets';
-import { requestSync, scheduleText } from '../../core/schedule';
+import { scheduleText } from '../../core/schedule';
 import { blockStyles, confirm, numText } from './format';
 
 const ICON: Record<StepState, string> = {
@@ -90,14 +90,6 @@ export class LmcPresets extends LitElement {
     clearTimeout(this._closeTimer);
   }
 
-  // When an admin opens the dashboard, set up the helper script so other users can run waits too.
-  updated() {
-    if (!this.hass) return;
-    const presets = presetsOf(this.hass, this.config);
-    if (needsScript(presets)) void ensureScript(this.hass);
-    if (this.ents) requestSync(this.hass, presets, this.ents);
-  }
-
   private async _tap(preset: Preset) {
     const hass = this.hass!;
     // Busy before asking, so a double tap cannot open two dialogs or start two runs.
@@ -111,8 +103,6 @@ export class LmcPresets extends LitElement {
         return;
       clearTimeout(this._closeTimer);
       lock(burstMs(preset.steps, this.ents!));
-      // An older helper script cannot check the new steps, so update it first.
-      await ensureScript(hass);
       let last: StepState[] = [];
       const run = scriptRunner(hass);
       const ok = await runSteps(

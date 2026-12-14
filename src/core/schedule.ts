@@ -1,20 +1,20 @@
 import type { HomeAssistant, Preset, Weekday } from '../types';
 import { scriptSteps, timeline } from './commands';
-import { SCRIPT_ENTITY } from './ha-script';
+import { SCRIPT_CONFIG, SCRIPT_ENTITY, SCRIPT_ID, needsScript } from './ha-script';
 import { t } from './i18n';
 import type { VehicleEntities } from './resolve';
 import { stepName } from '../ui/blocks/presets';
 
 /**
  * A preset with a schedule becomes a Home Assistant automation that runs it through the helper
- * script at that time. Only an administrator can write automations, so the card syncs them when
- * an administrator opens the dashboard or the editor.
+ * script at that time. They and the script are only written from the card editor, after an
+ * administrator has seen the list of changes and confirmed it.
  */
 export const WEEKDAYS: Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const PREFIX = 'leapmotor_mate_card_';
 
-/** Short, stable key per car, so two cars with the same preset ids get their own automations. */
-function carKey(ents: VehicleEntities): string {
+/** How versions before 0.12 keyed a car; only to find the automations they left behind. */
+function legacyKey(ents: VehicleEntities): string {
   let h = 5381;
   for (const c of Object.values(ents).sort().join()) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
   return h.toString(36);
@@ -22,8 +22,9 @@ function carKey(ents: VehicleEntities): string {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_');
 
-export const automationId = (ents: VehicleEntities, presetId: string) =>
-  `${PREFIX}${carKey(ents)}_${slug(presetId)}`;
+/** Keyed by the device, so renaming or adding entities leaves the automations in place. */
+export const automationId = (deviceId: string, presetId: string) =>
+  `${PREFIX}${deviceId}_${slug(presetId)}`;
 
 /** "HH:MM" from what the time selector gives ("HH:MM:SS"). */
 export const hhmm = (time: string) => time.slice(0, 5);
@@ -72,77 +73,72 @@ const stable = (v: unknown): string =>
           .join()}}`
       : JSON.stringify(v);
 
-async function sync(hass: HomeAssistant, presets: Preset[], ents: VehicleEntities) {
-  const car = `${PREFIX}${carKey(ents)}_`;
-  const want = new Map<string, Record<string, unknown>>();
-  for (const p of presets) {
-    const c = scheduleConfig(hass, p, ents);
-    if (c) want.set(automationId(ents, p.id), c);
-  }
-  for (const [id, c] of want) {
-    const cur = await hass
-      .callApi<Record<string, unknown>>('GET', `config/automation/config/${id}`)
-      .catch(() => null);
-    // Home Assistant adds the id to what it returns.
-    if (!cur || stable({ ...cur, id: undefined }) !== stable({ ...c, id: undefined }))
-      await hass.callApi('POST', `config/automation/config/${id}`, c);
-  }
-  // shortcut: removes this car's schedules that this card does not have; two cards for one car
-  // with different schedules would undo each other. Use one card per car for schedules.
-  for (const s of Object.values(hass.states)) {
-    const id = s.attributes.id;
-    if (s.entity_id.startsWith('automation.') && typeof id === 'string' && id.startsWith(car))
-      if (!want.has(id)) await hass.callApi('DELETE', `config/automation/config/${id}`);
-  }
+export interface Change {
+  action: 'create' | 'update' | 'delete';
+  kind: 'automation' | 'script';
+  id: string;
+  name: string;
+  config?: Record<string, unknown>;
 }
 
-let last = '';
-let timer: ReturnType<typeof setTimeout> | undefined;
-const waiting = new Set<(error?: string) => void>();
+const configUrl = (c: Pick<Change, 'kind' | 'id'>) => `config/${c.kind}/config/${c.id}`;
 
-/**
- * Bring the automations in line with the presets, 1.5 s after the last change (so typing a name
- * does not write on every key). Only for an administrator. onDone gets the error text, if any;
- * after an error it tries again only once the presets change.
- */
-export function requestSync(
+/** What it takes to bring Home Assistant in line with the presets. Only reads. */
+export async function planSync(
   hass: HomeAssistant,
   presets: Preset[],
   ents: VehicleEntities,
-  onDone?: (error?: string) => void,
-) {
-  if (!hass.user?.is_admin) return;
-  const key = stable({ car: carKey(ents), p: presets.filter((p) => p.schedule?.time) });
-  if (key === last) return;
-  if (onDone) waiting.add(onDone);
-  const mine = `${PREFIX}${carKey(ents)}_`;
-  const existing = Object.values(hass.states).some(
-    (s) => s.entity_id.startsWith('automation.') && String(s.attributes.id ?? '').startsWith(mine),
-  );
-  // Nothing scheduled and nothing to remove: no need to talk to Home Assistant.
-  if (!existing && !presets.some((p) => p.schedule?.time)) {
-    last = key;
-    return;
+  deviceId: string,
+): Promise<Change[]> {
+  const read = (c: Pick<Change, 'kind' | 'id'>) =>
+    hass.callApi<Record<string, unknown>>('GET', configUrl(c)).catch(() => null);
+  const changes: Change[] = [];
+  if (needsScript(presets)) {
+    const script = { kind: 'script' as const, id: SCRIPT_ID, name: SCRIPT_CONFIG.alias };
+    if (!hass.states[SCRIPT_ENTITY])
+      changes.push({ ...script, action: 'create', config: SCRIPT_CONFIG });
+    else {
+      // One made by hand (in YAML) cannot be read here, and is left alone.
+      const cur = await read(script);
+      if (cur && cur.description !== SCRIPT_CONFIG.description)
+        changes.push({ ...script, action: 'update', config: SCRIPT_CONFIG });
+    }
   }
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    last = key;
-    const done = (error?: string) => {
-      for (const cb of waiting) cb(error);
-      waiting.clear();
-    };
-    sync(hass, presets, ents).then(
-      () => done(),
-      (e: unknown) => done(String((e as { message?: string })?.message ?? e)),
-    );
-  }, 1500);
+  const want = new Set<string>();
+  for (const p of presets) {
+    const config = scheduleConfig(hass, p, ents);
+    if (!config) continue;
+    const a = { kind: 'automation' as const, id: automationId(deviceId, p.id), name: config.alias };
+    want.add(a.id);
+    const cur = await read(a);
+    // Home Assistant adds the id to what it returns.
+    if (!cur) changes.push({ ...a, action: 'create', config });
+    else if (stable({ ...cur, id: undefined }) !== stable({ ...config, id: undefined }))
+      changes.push({ ...a, action: 'update', config });
+  }
+  // shortcut: every schedule of this car that this card does not have is offered for removal; with
+  // two cards for one car, use one of them for schedules.
+  const mine = [`${PREFIX}${deviceId}_`, `${PREFIX}${legacyKey(ents)}_`];
+  for (const s of Object.values(hass.states)) {
+    const id = s.attributes.id;
+    if (!s.entity_id.startsWith('automation.') || typeof id !== 'string') continue;
+    if (mine.some((m) => id.startsWith(m)) && !want.has(id))
+      changes.push({
+        action: 'delete',
+        kind: 'automation',
+        id,
+        name: String(s.attributes.friendly_name ?? id),
+      });
+  }
+  return changes;
 }
 
-/** For tests: forget what was synced. */
-export function resetSync() {
-  last = '';
-  clearTimeout(timer);
-  waiting.clear();
+/** Writes exactly the changes that were shown. */
+export async function applySync(hass: HomeAssistant, changes: Change[]): Promise<void> {
+  for (const c of changes)
+    await (c.action === 'delete'
+      ? hass.callApi('DELETE', configUrl(c))
+      : hass.callApi('POST', configUrl(c), c.config));
 }
 
 /** "07:30 · Mon, Tue" style text in the user's language; "Every day" for all or no days. */

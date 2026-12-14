@@ -12,7 +12,6 @@ import './ui/blocks/charge-limit';
 import './ui/blocks/trips';
 import './ui/blocks/charges';
 import './ui/blocks/v2l';
-import './ui/blocks/month';
 import './ui/blocks/heating';
 import './ui/editor/editor';
 

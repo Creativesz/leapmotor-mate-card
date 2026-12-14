@@ -39,7 +39,6 @@ describe('card shell', () => {
       'lmc-presets',
       'lmc-charges',
       'lmc-trips',
-      'lmc-month',
       'lmc-location',
     ]);
   });

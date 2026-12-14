@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.12.0
+
+- **The card no longer talks to the Mate add-on directly**, only to the entities Mate creates. This
+  means:
+  - Trips and charges are worked out from Home Assistant's history. Charges added by hand in Mate,
+    Mate's place names, charge costs and the **Per month** block are gone.
+  - Seat heating is on (level 3) or off. It now always goes to the car the card shows.
+- **Car picture**: Leapmotor's own side view of your model and paint, loaded from leapmotor.net.
+  Open doors and the charge cable are no longer drawn on it. `image: drawing` gives the drawn car.
+- **Nothing is written without asking**: the helper script and schedule automations are only
+  created, changed or deleted when an administrator presses **Set up in Home Assistant…** in the
+  card editor and confirms the list. **After updating, do this once** if you use schedules: it
+  replaces the old automations.
+
 ## v0.11.0
 
 - **Fixed: presets did not switch everything on.** Their commands went out 1.5 seconds apart, while

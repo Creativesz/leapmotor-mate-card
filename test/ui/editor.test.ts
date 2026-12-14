@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SCRIPT_CONFIG } from '../../src/core/ha-script';
-import { resetInstall } from '../../src/core/ha-script';
 import '../../src/leapmotor-mate-card';
 import type { HomeAssistant, LmcConfig } from '../../src/types';
 import { fakeHass } from '../fixtures/hass';
@@ -44,7 +42,6 @@ async function formChange(el: Editor, patch: Record<string, unknown>) {
 const flushAll = () => new Promise((r) => setTimeout(r, 0));
 
 afterEach(() => {
-  resetInstall();
   document.body.innerHTML = '';
 });
 
@@ -79,9 +76,9 @@ describe('leapmotor-mate-card-editor', () => {
     expect(events[0].style).toBeUndefined();
   });
 
-  it('car picture: Mate by default, drawing, or an own URL', async () => {
+  it('car picture: the Leapmotor photo by default, drawing, or an own URL', async () => {
     const { el, last } = await mount(base);
-    expect(form(el).data.image_mode).toBe('mate');
+    expect(form(el).data.image_mode).toBe('photo');
     expect(form(el).schema.some((x) => x.name === 'image_url')).toBe(false);
     await formChange(el, { image_mode: 'drawing' });
     expect(last().image).toBe('drawing');
@@ -93,7 +90,7 @@ describe('leapmotor-mate-card-editor', () => {
     expect(form(el).schema.some((x) => x.name === 'image_url')).toBe(true);
     await formChange(el, { image_url: '/local/b05.png' });
     expect(last().image).toBe('/local/b05.png');
-    await formChange(el, { image_mode: 'mate' });
+    await formChange(el, { image_mode: 'photo' });
     expect(last()).not.toHaveProperty('image');
   });
 
@@ -249,7 +246,6 @@ describe('leapmotor-mate-card-editor', () => {
       'status',
       'charges',
       'trips',
-      'month',
       'location',
     ]);
   });
@@ -260,7 +256,6 @@ describe('leapmotor-mate-card-editor', () => {
     expect([...root.querySelectorAll('[data-id]')].map((r) => r.getAttribute('data-id'))).toEqual([
       'charges',
       'trips',
-      'month',
       'v2l',
     ]);
     move(sortable, 1, 0);
@@ -274,7 +269,6 @@ describe('leapmotor-mate-card-editor', () => {
       'presets',
       'trips',
       'charges',
-      'month',
       'location',
     ]);
   });
@@ -314,7 +308,6 @@ describe('leapmotor-mate-card-editor', () => {
         'presets',
         'charges',
         'trips',
-        'month',
         'location',
       ],
     );
@@ -353,7 +346,6 @@ describe('leapmotor-mate-card-editor', () => {
       'quick_actions',
       'presets',
       'charges',
-      'month',
       'location',
     ]);
     el.setConfig(last());
@@ -401,46 +393,37 @@ describe('leapmotor-mate-card-editor', () => {
     expect(last().presets).toEqual([]);
   });
 
-  it('helper script: set up by itself for an admin; steps by hand only when that fails', async () => {
-    const ok = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
-    const { el } = await mount(base, ok);
+  it('writes nothing until the admin asks, reads the list and confirms', async () => {
+    const hass = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
+    hass.callApi = vi.fn(async (method: string) => {
+      if (method === 'GET') throw new Error('404');
+      throw new Error('scripts.yaml missing');
+    }) as unknown as HomeAssistant['callApi'];
+    const { el } = await mount(base, hass);
     await flushAll();
-    expect(ok.callApi).toHaveBeenCalledWith(
-      'POST',
-      'config/script/config/leapmotor_mate_card_steps',
-      expect.objectContaining({ alias: 'Leapmotor Mate card steps', mode: 'parallel' }),
-    );
-    expect(el.shadowRoot!.querySelector('.script')).toBeNull();
-
-    resetInstall();
-    document.body.innerHTML = '';
-    const bad = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
-    bad.callApi = vi.fn().mockRejectedValue({ message: 'scripts.yaml missing' });
-    const { el: el2 } = await mount(base, bad);
+    expect(hass.callApi).not.toHaveBeenCalled();
+    const q = (sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
+    q('.sync .check')!.click();
     await flushAll();
-    await el2.updateComplete;
-    const notice = el2.shadowRoot!.querySelector('.script')!;
-    expect(notice.textContent).toContain('scripts.yaml missing');
-    expect(notice.querySelectorAll('li')).toHaveLength(4);
-    expect(notice.querySelector('ha-button')).not.toBeNull();
+    await el.updateComplete;
+    expect(q('.sync ul')!.textContent).toContain('Create: Leapmotor Mate card steps');
+    expect(vi.mocked(hass.callApi).mock.calls.every(([m]) => m === 'GET')).toBe(true);
+    // A refused write shows the steps to add the script by hand.
+    q('.sync .apply')!.click();
+    await flushAll();
+    await el.updateComplete;
+    expect(q('.script')!.textContent).toContain('scripts.yaml missing');
+    expect(q('.script')!.querySelectorAll('li')).toHaveLength(4);
   });
 
-  it('helper script: nothing is installed without a wait, for a non-admin, or when it exists', async () => {
+  it('no set-up button for a non-admin or when nothing needs Home Assistant', async () => {
     const admin = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
-    await mount({ ...base, presets: [] }, admin);
+    const { el } = await mount({ ...base, presets: [] }, admin);
+    expect(el.shadowRoot!.querySelector('.sync')).toBeNull();
     const user = { ...fakeHass(), user: { is_admin: false } } as HomeAssistant;
-    await mount(base, user);
-    const there = {
-      ...fakeHass({ states: { 'script.leapmotor_mate_card_steps': 'off' } }),
-      user: { is_admin: true },
-    } as HomeAssistant;
-    vi.mocked(there.callApi).mockResolvedValue({ description: SCRIPT_CONFIG.description });
-    await mount(base, there);
-    await flushAll();
-    expect(admin.callApi).not.toHaveBeenCalled();
+    const { el: el2 } = await mount(base, user);
+    expect(el2.shadowRoot!.querySelector('.sync')).toBeNull();
     expect(user.callApi).not.toHaveBeenCalled();
-    // An up-to-date script is only read, never written.
-    expect(vi.mocked(there.callApi).mock.calls.every(([method]) => method === 'GET')).toBe(true);
   });
 
   it('adding a preset gives it a colour and a target_temp step', async () => {

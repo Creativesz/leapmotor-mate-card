@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetInstall } from '../../src/core/ha-script';
 import '../../src/leapmotor-mate-card';
 import type { ConfirmDetail } from '../../src/ui/confirm-dialog';
 import type { HomeAssistant, LmcConfig, Preset } from '../../src/types';
 import { resolveVehicle } from '../../src/core/resolve';
 import { fakeHass } from '../fixtures/hass';
-import { resetMateImage } from '../../src/core/mate-image';
 
 const P = 'leapmotor_mate_123456';
 const base: LmcConfig = { type: 'custom:leapmotor-mate-card' };
@@ -305,29 +303,23 @@ describe('lmc-presets', () => {
     tap(el);
     await vi.advanceTimersByTimeAsync(100);
     expect(hass.callService).not.toHaveBeenCalled();
-    expect(text(el)).toContain('as soon as an administrator opens this dashboard');
+    expect(text(el)).toContain('the button under Presets in the card editor');
     expect(text(el)).not.toContain('Not available on this car');
   });
 
-  it('an admin without the script: Home Assistant runs the rest directly, and the card sets the script up', async () => {
+  it('an admin without the script: Home Assistant runs the rest directly, nothing is written', async () => {
     vi.useFakeTimers();
-    resetInstall();
     const hass = { ...fakeHass(), user: { is_admin: true } } as HomeAssistant;
     // execute_script only answers when the whole sequence is done.
     hass.callWS = vi.fn(() => new Promise(() => {})) as HomeAssistant['callWS'];
     const el = await mount('lmc-presets', hass, { presets: [later] });
-    expect(hass.callApi).toHaveBeenCalledWith(
-      'POST',
-      'config/script/config/leapmotor_mate_card_steps',
-      expect.anything(),
-    );
     tap(el);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(hass.callWS).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'execute_script', variables: expect.anything() }),
     );
     expect(root(el).querySelectorAll('.step.handed')).toHaveLength(2);
-    resetInstall();
+    expect(hass.callApi).not.toHaveBeenCalled();
   });
 });
 
@@ -341,8 +333,7 @@ describe('lmc-heating', () => {
     input.dispatchEvent(new Event('change'));
   };
 
-  it('without Mate the sliders are on/off and press the car buttons', async () => {
-    resetMateImage();
+  it('the sliders are on/off and press the car buttons', async () => {
     const hass = fakeHass({ states: heat });
     const el = await mount('lmc-heating', hass);
     expect(slider(el, 'driver').max).toBe('1');
@@ -354,29 +345,5 @@ describe('lmc-heating', () => {
     // One command at a time: everything waits for the car.
     expect(slider(el, 'driver').disabled).toBe(true);
     expect(root(el).querySelector('.row.steering .val')!.textContent).toBe('2');
-  });
-
-  it('with Mate a seat takes a level, sent through the add-on', async () => {
-    resetMateImage();
-    const hass = fakeHass({ states: heat });
-    hass.callWS = vi.fn(async (m: { endpoint?: string }) => {
-      if (m.endpoint === '/addons')
-        return { addons: [{ slug: 'x_leapmotor_mate', state: 'started' }] };
-      if (m.endpoint?.endsWith('/info')) return { ingress_url: '/ing/', state: 'started' };
-      return { session: 's' };
-    }) as unknown as typeof hass.callWS;
-    const post = vi.fn().mockResolvedValue({ ok: true, text: async () => '<span>✓ lvl 2</span>' });
-    vi.stubGlobal('fetch', post);
-    const el = await mount('lmc-heating', hass);
-    await vi.waitFor(() => expect(slider(el, 'driver').max).toBe('3'));
-    slide(el, 'driver', 2);
-    await vi.waitFor(() => expect(post).toHaveBeenCalled());
-    const [url, init] = post.mock.calls[0] as [string, { method: string; body: URLSearchParams }];
-    expect(url).toBe('/ing/api/seat/heat/driver');
-    expect(init.method).toBe('POST');
-    expect(init.body.get('level')).toBe('2');
-    expect(hass.callService).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-    resetMateImage();
   });
 });

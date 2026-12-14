@@ -74,8 +74,15 @@ repository first.
 - Home Assistant 2026.8 or newer.
 - The [Leapmotor Mate](https://github.com/ProtossBlaster/leapmotor-mate) add-on, installed and
   connected to your car. The card finds the car's entities by itself.
-- For the picture of your own car, the Mate add-on must be running and you must be an
-  administrator. Other users see a drawing of the car in the paint colour you choose.
+- The card does not call the Mate add-on itself: everything comes from the entities Mate creates.
+
+## The car picture
+
+With a model and a paint colour chosen, the card shows Leapmotor's own side view of that car,
+loaded straight from leapmotor.net. The photos are © Leapmotor and are not part of this card. Your
+browser contacts Leapmotor's website for it, so they see your IP address; choose **Drawing** (or
+`image: drawing`) if you do not want that. Without a photo for your model and colour (most C10
+colours, B10 Abyss Blue), or when Leapmotor moves it, you get the drawn car.
 
 ## Adding the card
 
@@ -87,14 +94,11 @@ the visual editor:
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Active now**: one row of chips with only what is switched on at this moment: the climate with its target temperature and fan level, heated or ventilated seats (with their level), heated steering wheel and heated mirrors. A tap on a chip switches that one off. When nothing is on it says so.
-- **Heating**: sliders for the driver seat, passenger seat (off, 1, 2, 3) and the steering wheel.
-  Seat levels go through the Mate add-on, so for other users than administrators the seat sliders
-  are off or 3. The steering wheel is off or 2: Mate cannot set its level 1 from a distance. After a
+- **Heating**: on/off sliders for the driver seat, passenger seat and steering wheel, sent with
+  Mate's buttons for the chosen car. A seat goes on at level 3 and the wheel at level 2. After a
   change the sliders wait until the car answers.
 - **Charge limit**: under the last charge, a slider for the car's charge limit (50–100 %). It is sent when you let go; the car confirms after a minute or so, and the slider shows the value you asked for until then.
-- **Per month**: distance, kWh charged, cost and consumption of this month beside the previous one.
-  It comes from the Mate add-on, so it shows for administrators. Costs are Mate's figures, written in
-  Home Assistant's currency. The charge limit also shows the car's charging plan when one is on.
+  When Mate's charge schedule entity reports a plan, it shows under the slider.
 - Tap the battery percentage, range, state, speed or gear for its history, and a trip or charge for
   its recap.
 - After a command all command buttons and sliders wait 30 seconds, or as long as a preset is
@@ -144,14 +148,14 @@ All options:
 | `date_format`   | your profile                                              | A locale for dates and times, e.g. `nl-NL`, `de-DE`, `en-GB`, `en-US` or `sv-SE` (2026-12-31).                                                                                                                                                                                                |
 | `vehicle_model` | none                                                      | Model and battery, e.g. `b05-67`, `b10-56`, `c10-82`, `t03-37`, or `custom` with `capacity_kwh`.                                                                                                                                                                                              |
 | `style`         | `mate`                                                    | `mate`, `clean`, `neon` or `app`.                                                                                                                                                                                                                                                             |
-| `image`         | the Mate picture                                          | `drawing` for the drawn car, or a URL to your own picture.                                                                                                                                                                                                                                    |
+| `image`         | Leapmotor's photo                                         | `drawing` for the drawn car, or a URL to your own picture.                                                                                                                                                                                                                                    |
 | `car_color`     | per model                                                 | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                                                                                                                                      |
 | `colors`        | from the style                                            | Own colours as `#rrggbb`: `accent` (the highlight colour: lit buttons, links such as "All", the battery while charging, presets without their own colour), `background` (the card), `surface` (the panels), `text`; also `ok`, `warning`, `alert`, `radius` (px) and `glow: false`.           |
 | `animations`    | off                                                       | A moving shine over the battery bar while charging. Never moves when the device asks for reduced motion.                                                                                                                                                                                      |
-| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `heating`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `month`, `location`.                                                                                                                                      |
+| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `heating`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                                                                                                               |
 | `quick_actions` | `lock`, `find_car`, `trunk`, `windows`, `preheat_battery` | Any of: `lock`, `trunk`, `windows`, `sunshade` (each one button that shows the state and does the opposite: green locked, orange not locked or open), `find_car`, `preheat_battery`, `unlock_charge_cable`. Older ids such as `unlock`, `open_trunk` or `close_windows` mean the same button. |
-| `trips_count`   | `5`                                                       | How many recent trips to show. For an administrator the trips and their kWh/100km come from the Mate add-on (measured by the car); otherwise the card works them out from the history.                                                                                                        |
-| `charges_count` | `3`                                                       | How many charge sessions to show. For an administrator they come from the Mate add-on, including charges added by hand there.                                                                                                                                                                 |
+| `trips_count`   | `5`                                                       | How many recent trips to show. The card works them out from the history.                                                                                                                                                                                                                      |
+| `charges_count` | `3`                                                       | How many charge sessions to show.                                                                                                                                                                                                                                                             |
 | `history_days`  | `7`                                                       | How many days of history trips and charges are read from.                                                                                                                                                                                                                                     |
 | `tyre_range`    | `[2.2, 2.9]`                                              | Tyre pressures (bar) outside this range are marked.                                                                                                                                                                                                                                           |
 | `presets`       | five defaults                                             | Climate presets, see below.                                                                                                                                                                                                                                                                   |
@@ -193,9 +197,10 @@ Add `schedule` to run a preset at a set time, for example
 `schedule: { time: '07:30', days: [mon, tue, wed, thu, fri] }` (no `days`: every day). In the
 editor this is **Schedule** under each preset. The card turns it into a Home Assistant automation
 named "Leapmotor Mate card: <preset>", which runs the preset through the helper script, also when
-no one has the dashboard open. The card writes, changes and removes these automations itself when
-an administrator opens the dashboard or the editor. Use one card per car for schedules: a second
-card for the same car without them would remove them.
+no one has the dashboard open. Nothing is written by itself: an administrator opens the card editor,
+chooses **Set up in Home Assistant…** under Presets, checks the list of what will be created,
+overwritten and deleted, and confirms. Do that again after changing a schedule. Use one card per
+car for schedules: the list of a second card for the same car would offer to delete them.
 
 ## Presets with a time limit
 
@@ -209,8 +214,7 @@ Normally there is nothing to set up:
 
 - For an administrator, Home Assistant runs the steps straight away.
 - For other users, Home Assistant needs a small helper script, `script.leapmotor_mate_card_steps`.
-  The card adds it to your scripts by itself the first time an administrator opens a dashboard
-  with the card. Until then, a preset with more than one step sends nothing for other users and says why, so
+  An administrator adds it with **Set up in Home Assistant…** in the card editor. Until then, a preset with more than one step sends nothing for other users and says why, so
   windows never open without something to close them.
 
 If Home Assistant restarts in the meantime, what was still to come does not run.

@@ -8,7 +8,6 @@ export type BlockName =
   | 'quick_actions'
   | 'active'
   | 'heating'
-  | 'month'
   | 'trips'
   | 'charges'
   | 'v2l';

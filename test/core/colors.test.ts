@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { carPhoto } from '../../src/core/photos';
 import {
   CAR_COLORS,
   COLOR_SOURCES,
@@ -43,5 +44,14 @@ describe('car colours', () => {
     expect(carColorHex({ car_color: '#123abc' })).toBe('#123abc');
     expect(carColorHex({ car_color: 'red' })).toBeUndefined();
     expect(carColorHex({})).toBeUndefined();
+  });
+});
+
+describe('carPhoto', () => {
+  it('links the side view of the model and paint on leapmotor.net, or nothing', () => {
+    const url = carPhoto({ vehicle_model: 'b05-67', car_color: 'lightning-yellow' })!;
+    expect(url).toMatch(/^https:\/\/www\.leapmotor\.net\/_next\/image\?url=https%3A.*&w=750&q=90$/);
+    expect(carPhoto({ vehicle_model: 'b05-67', car_color: '#ff0000' })).toBeUndefined();
+    expect(carPhoto({ car_color: 'lightning-yellow' })).toBeUndefined();
   });
 });

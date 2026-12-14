@@ -1,15 +1,34 @@
 import { LockWatch, lock, locked } from '../../core/lock';
 import { LitElement, css, html, nothing } from 'lit';
 import type { HomeAssistant, LmcConfig } from '../../types';
-import { num, type VehicleEntities } from '../../core/resolve';
+import { num, str, type VehicleEntities } from '../../core/resolve';
 import { t } from '../../core/i18n';
-import { fetchMateSchedule, type ChargeWindow } from '../../core/mate-trips';
 import { blockStyles, numText } from './format';
 
 /** The car confirms a new limit after a minute or so; until then the slider keeps the asked value. */
 const PENDING_MS = 90000;
 
-/** Slider for the charge limit (the car's own range, usually 50–100 %). Sets it when released. */
+export interface ChargeWindow {
+  start: string;
+  /** Empty on cars that only take a start time (T03). */
+  end: string;
+}
+
+/** The car's charging plan from Mate's schedule entity, or null when none is switched on. */
+export function parseSchedule(json: string | null): ChargeWindow | null {
+  let s: Record<string, unknown>;
+  try {
+    s = (JSON.parse(json ?? 'null') as Record<string, unknown> | null) ?? {};
+  } catch {
+    return null;
+  }
+  const clock = (v: unknown) => (typeof v === 'string' && /^\d{1,2}:\d{2}$/.test(v) ? v : '');
+  const start = clock(s.starttime);
+  const end = clock(s.endtime);
+  // Start equal to end (00:00 – 00:00) is the cloud's "nothing set".
+  return Number(s.chargeEnable) && start && start !== end ? { start, end } : null;
+}
+
 export class LmcChargeLimit extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -28,12 +47,6 @@ export class LmcChargeLimit extends LitElement {
   private _status: '' | 'sent' | 'failed' = '';
   private _timer?: ReturnType<typeof setTimeout>;
   protected readonly lockWatch = new LockWatch(this);
-  private _window: ChargeWindow | null = null;
-
-  updated() {
-    // Cached for half an hour, and the same answer does not redraw.
-    if (this.hass) void fetchMateSchedule(this.hass).then((w) => (this._window = w));
-  }
 
   disconnectedCallback() {
     super.disconnectedCallback();
@@ -82,6 +95,7 @@ export class LmcChargeLimit extends LitElement {
     const shown = this._value ?? car;
     const unit = typeof a.unit_of_measurement === 'string' ? a.unit_of_measurement : '%';
     const label = t(hass, 'charges.limit_label');
+    const plan = parseSchedule(str(this.hass!, this.ents?.charge_schedule_json));
     return html`<div class="limit">
       <div class="head">
         <label for="limit">${label}</label>
@@ -108,14 +122,14 @@ export class LmcChargeLimit extends LitElement {
         }
       </p>
       ${
-        this._window
+        plan
           ? html`<p class="plan">
               ${
-                this._window.end
+                plan.end
                   ? t(hass, 'charges.schedule', {
-                      window: `${this._window.start} – ${this._window.end}`,
+                      window: `${plan.start} – ${plan.end}`,
                     })
-                  : t(hass, 'charges.schedule_from', { time: this._window.start })
+                  : t(hass, 'charges.schedule_from', { time: plan.start })
               }
             </p>`
           : nothing
