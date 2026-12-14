@@ -335,8 +335,8 @@ export class LmcCar extends LitElement {
         font-size: 0.625em;
         color: var(--lmc-c-muted);
       }
-      /* Soft ground shadow under the picture. */
-      .photo::after {
+      /* Soft ground shadow under the picture; Leapmotor's photos bring their own. */
+      .photo:not(.site)::after {
         content: '';
         position: absolute;
         bottom: 0;

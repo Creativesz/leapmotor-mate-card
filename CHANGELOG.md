@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.12.1
+
+- **Fixed: a double shadow** under the Leapmotor car photo.
+
 ## v0.12.0
 
 - **The card no longer talks to the Mate add-on directly**, only to the entities Mate creates. This
