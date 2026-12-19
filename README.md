@@ -78,6 +78,12 @@ show the code, not a "not found" page.
 - Home Assistant 2026.8 or newer.
 - The [Leapmotor Mate](https://github.com/ProtossBlaster/leapmotor-mate) add-on, installed and
   connected to your car. The card finds the car's entities by itself.
+- **MQTT switched on in Mate.** Mate shows the car in Home Assistant through MQTT, and the card
+  only reads and controls those entities. In Mate open **Settings → MQTT**, enable it and enter your
+  broker (host, port, user name and password), then use **Test connection**. Home Assistant needs
+  the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/) connected to the same
+  broker, for example with the Mosquitto add-on. A device **Leapmotor Mate** then appears by
+  itself. Without it the card says it found no car.
 - The card does not call the Mate add-on itself: everything comes from the entities Mate creates.
 
 ## The car picture
