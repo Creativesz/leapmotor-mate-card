@@ -26,23 +26,30 @@ including the Hybrid EV versions.
 
 ## Installation
 
-The card is waiting to be accepted in the default HACS list. Until then, install it in one of two
-ways. Both give the same card and both update the same way.
+The card is in the default HACS list. If HACS cannot find it, use one of the other two ways;
+all three give the same card and update the same way.
 
-### Option 1: HACS, as a custom repository (recommended)
+### Option 1: search for it in HACS (recommended)
 
 You need [HACS](https://hacs.xyz/) installed in Home Assistant.
 
-1. Open **HACS**. Choose **⋮ → Custom repositories**.
-2. Repository: `https://github.com/Creativesz/leapmotor-mate-card`. Type: **Dashboard** (older
-   HACS versions call it _Lovelace_). Choose **Add**.
-3. Search for **Leapmotor Mate Card** in HACS and choose **Download**.
-4. Reload the browser page (Ctrl+F5, or pull down on the phone app) so the card is picked up.
+1. Open **HACS** and search for **Leapmotor Mate Card**.
+2. Choose **Download**.
+3. Reload the browser page (Ctrl+F5, or pull down on the phone app) so the card is picked up.
    HACS adds the resource by itself.
 
 Home Assistant then shows an update when a new version is released.
 
-### Option 2: by hand, without HACS
+### Option 2: HACS, as a custom repository
+
+Only needed when the search finds nothing, for example on an old HACS version.
+
+1. Open **HACS**. Choose **⋮ → Custom repositories**.
+2. Repository: `https://github.com/Creativesz/leapmotor-mate-card`. Type: **Dashboard** (older
+   HACS versions call it _Lovelace_). Choose **Add**.
+3. Search for **Leapmotor Mate Card** and choose **Download**, then reload the page as above.
+
+### Option 3: by hand, without HACS
 
 1. Download `leapmotor-mate-card.js` from the
    [latest release](https://github.com/Creativesz/leapmotor-mate-card/releases/latest) (under
@@ -63,9 +70,6 @@ version stays, add a number to the URL (`/local/leapmotor-mate-card.js?v=0.9.0`)
 If the card says it does not exist ("Custom element doesn't exist"), the resource is missing or
 the file is in the wrong place: open `/local/leapmotor-mate-card.js` in your browser; it must
 show the code, not a "not found" page.
-
-Once the card is accepted in the default list, you can also find it in HACS without adding the
-repository first.
 
 <!-- ha-marketplace:exclude-end -->
 
