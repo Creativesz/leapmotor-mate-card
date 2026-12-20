@@ -65,9 +65,9 @@ const id = (key: string) => {
   return `${k.domain}.${SLUG}${k.suffix}`;
 };
 
-/** Two trips two days ago and one charge yesterday, as history_during_period rows. */
+/** Four days of history: three trips and two charges, as history_during_period rows. */
 function history(entityIds: string[]) {
-  const t0 = Date.now() / 1000 - 2 * 86400;
+  const t0 = Date.now() / 1000 - 4 * 86400;
   const rows: [number, string, string][] = [
     [0, 'gear', 'P'],
     [0, 'speed', '0'],
@@ -97,6 +97,19 @@ function history(entityIds: string[]) {
     [1560, 'charge_power', '11'],
     [1561, 'charging', 'off'],
     [1562, 'charge_power', '0'],
+    [1600, 'gear', 'D'],
+    [1600, 'speed', '60'],
+    [1602, 'location', 'not_home'],
+    [1640, 'odometer', '1060.2'],
+    [1650, 'speed', '0'],
+    [1651, 'gear', 'P'],
+    [1651, 'battery', '84'],
+    [1800, 'charging', 'on'],
+    [1800, 'charge_power', '62'],
+    [1815, 'battery', '88'],
+    [1830, 'charge_power', '48'],
+    [1831, 'charging', 'off'],
+    [1832, 'charge_power', '0'],
   ];
   const out: Record<string, { s: string; lu: number }[]> = {};
   for (const [min, key, s] of rows) {

@@ -3,7 +3,6 @@
 # Leapmotor Mate Card
 
 [![Latest release](https://img.shields.io/github/v/release/Creativesz/leapmotor-mate-card)](https://github.com/Creativesz/leapmotor-mate-card/releases/latest)
-[![HACS](https://img.shields.io/badge/HACS-Dashboard-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin)
 [![License: MIT](https://img.shields.io/github/license/Creativesz/leapmotor-mate-card)](LICENSE)
 
 A dashboard card for Leapmotor cars that are connected to Home Assistant through the
@@ -20,36 +19,25 @@ including the Hybrid EV versions.
 > the Leapmotor Mate project. It is an add-on to Mate, not a replacement: Mate does the work of
 > talking to the car, and this card gives it a dashboard.
 
-![The card on a wide dashboard](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/wide.png)
+<img src="https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/wide.png" alt="The card on a wide dashboard" width="760">
 
 <!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
-The card is in the default HACS list. If HACS cannot find it, use one of the other two ways;
-all three give the same card and update the same way.
+The card is in Home Assistant's Marketplace. If you cannot find it there, install it by hand. Both
+give the same card.
 
-### Option 1: search for it in HACS (recommended)
+### Option 1: search for it in the Marketplace (recommended)
 
-You need [HACS](https://hacs.xyz/) installed in Home Assistant.
-
-1. Open **HACS** and search for **Leapmotor Mate Card**.
+1. Open the **Marketplace** in Home Assistant and search for **Leapmotor Mate Card**.
 2. Choose **Download**.
-3. Reload the browser page (Ctrl+F5, or pull down on the phone app) so the card is picked up.
-   HACS adds the resource by itself.
+3. Reload the browser page (Ctrl+F5, or pull down on the phone app) so the card is picked up. The
+   resource is added by itself.
 
 Home Assistant then shows an update when a new version is released.
 
-### Option 2: HACS, as a custom repository
-
-Only needed when the search finds nothing, for example on an old HACS version.
-
-1. Open **HACS**. Choose **⋮ → Custom repositories**.
-2. Repository: `https://github.com/Creativesz/leapmotor-mate-card`. Type: **Dashboard** (older
-   HACS versions call it _Lovelace_). Choose **Add**.
-3. Search for **Leapmotor Mate Card** and choose **Download**, then reload the page as above.
-
-### Option 3: by hand, without HACS
+### Option 2: by hand, without the Marketplace
 
 1. Download `leapmotor-mate-card.js` from the
    [latest release](https://github.com/Creativesz/leapmotor-mate-card/releases/latest) (under
@@ -137,7 +125,7 @@ the visual editor:
   the dashboard. See [Presets with a time limit](#presets-with-a-time-limit); normally there is
   nothing to set up.
 
-![Charging, with a low tyre and V2L on](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png)
+<img src="https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/charging.png" alt="Charging, with a low tyre" width="760">
 
 ## YAML
 
@@ -295,7 +283,7 @@ sequence:
 
 ## On a phone
 
-![The card stacked on a narrow screen](https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/narrow.png)
+<img src="https://raw.githubusercontent.com/Creativesz/leapmotor-mate-card/main/docs/images/narrow.png" alt="The card stacked on a narrow screen" width="280">
 
 For a phone's home screen there is also **Leapmotor Mate Mini Card**: battery with a bar, range,
 whether the car is parked, driving or charging, and the lock button, in one row. Tap the battery
