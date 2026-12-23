@@ -8,6 +8,14 @@ export interface ConfirmDetail {
   resolve: (ok: boolean) => void;
 }
 
+/** The cards' `@lmc-confirm` handler: ask their own dialog. Lit binds `this` to the card. */
+export async function onConfirm(this: unknown, e: CustomEvent<ConfirmDetail>) {
+  e.stopPropagation();
+  const card = this as LitElement;
+  const dialog = card.renderRoot.querySelector<LmcConfirmDialog>('lmc-confirm-dialog');
+  e.detail.resolve(dialog ? await dialog.ask(e.detail.text) : false);
+}
+
 export class LmcConfirmDialog extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -23,6 +31,8 @@ export class LmcConfirmDialog extends LitElement {
     this._text = text;
     const result = new Promise<boolean>((resolve) => (this._resolve = resolve));
     await this.updateComplete;
+    const dialog = this.renderRoot.querySelector('dialog');
+    if (dialog && !dialog.open) dialog.showModal();
     this.renderRoot.querySelector<HTMLButtonElement>('button.cancel')?.focus();
     return result;
   }
@@ -48,35 +58,38 @@ export class LmcConfirmDialog extends LitElement {
 
   render() {
     if (this._text === undefined) return nothing;
-    return html`<div class="backdrop">
-      <div role="alertdialog" aria-modal="true" aria-labelledby="text" @keydown=${this._onKeydown}>
-        <p id="text">${this._text}</p>
-        <div class="actions">
-          <button class="cancel" @click=${() => this._close(false)}>
-            ${this._label('confirm.cancel', 'Cancel')}
-          </button>
-          <button class="confirm" @click=${() => this._close(true)}>
-            ${this._label('confirm.ok', 'Confirm')}
-          </button>
-        </div>
+    return html`<dialog
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="text"
+      @keydown=${this._onKeydown}
+      @cancel=${(e: Event) => {
+        e.preventDefault();
+        this._close(false);
+      }}
+    >
+      <p id="text">${this._text}</p>
+      <div class="actions">
+        <button class="cancel" @click=${() => this._close(false)}>
+          ${this._label('confirm.cancel', 'Cancel')}
+        </button>
+        <button class="confirm" @click=${() => this._close(true)}>
+          ${this._label('confirm.ok', 'Confirm')}
+        </button>
       </div>
-    </div>`;
+    </dialog>`;
   }
 
   static styles = css`
-    .backdrop {
-      position: absolute;
-      inset: 0;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+    dialog::backdrop {
       background: rgb(0 0 0 / 0.5);
     }
-    [role='alertdialog'] {
-      width: 100%;
+    dialog {
+      box-sizing: border-box;
+      width: calc(100% - 32px);
       max-width: 320px;
+      border: 0;
+      font: inherit;
       padding: 20px 16px 16px;
       background: var(--lmc-c-bg);
       color: var(--lmc-c-text);

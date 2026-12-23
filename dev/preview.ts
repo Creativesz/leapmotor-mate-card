@@ -30,6 +30,8 @@ const OWNER: Record<string, string> = {
   charging: 'off',
   charge_power: '0',
   charge_limit: '90',
+  charge_schedule_json: '{"start":"23:00","stop":"07:00","soc":90,"active":true}',
+  ac_target_temperature: '21',
   data_link: 'fresh',
   data_age: '30',
   odometer: '238',

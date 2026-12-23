@@ -1,10 +1,11 @@
 import { LitElement, css, html, nothing } from 'lit';
 import type { BlockName, HomeAssistant, LmcConfig, Preset, QuickActionId } from '../../types';
 import { FAMILIES, familyOf } from '../../core/capacity';
-import { CAR_COLORS, carColorHex, colorsFor } from '../../core/colors';
+import { CAR_COLORS, carColorHex, colorsFor, toHex, toRgb, type Rgb } from '../../core/colors';
 import { resolveVehicle } from '../../core/resolve';
-import { DEFAULT_STYLE, STYLES } from '../../core/styles';
+import { DEFAULT_STYLE, STYLES, STYLE_OPTIONS } from '../../core/styles';
 import { LANGUAGES, t, withLanguage } from '../../core/i18n';
+import { withOptions } from '../../core/units';
 import {
   ALL_QUICK_ACTIONS,
   DEFAULT_QUICK_ACTIONS,
@@ -36,7 +37,7 @@ const STYLE_VAR = {
   text: '--lmc-text',
 };
 /** Explanations under the fields that are not obvious. */
-const HELP = ['style', 'colors_custom', 'animations'];
+const HELP = ['style', 'colors_custom', 'animations', 'history_days'];
 const DATE_LOCALES = ['nl-NL', 'de-DE', 'en-GB', 'en-US', 'sv-SE'];
 const dateSample = (locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
@@ -62,14 +63,6 @@ const imageMode = (img?: string): ImageMode =>
   !img || img === 'mate' ? 'photo' : img === 'drawing' ? 'drawing' : 'url';
 
 type FormData = Record<string, unknown>;
-type Rgb = [number, number, number];
-
-const toHex = (rgb: Rgb) => `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-function toRgb(hex?: string): Rgb | undefined {
-  // Non-#rrggbb values (css names, vars) stay untouched in config; the picker just shows empty.
-  const m = hex?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
-  return m ? ([1, 2, 3].map((i) => parseInt(m[i], 16)) as Rgb) : undefined;
-}
 
 const num = (extra: Record<string, unknown> = {}) => ({
   selector: { number: { mode: 'box', ...extra } },
@@ -171,12 +164,7 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
         selector: {
           select: {
             mode: 'dropdown',
-            options: [
-              { value: 'mate', label: 'Mate' },
-              { value: 'clean', label: 'Clean' },
-              { value: 'neon', label: 'Neon' },
-              { value: 'app', label: 'App' },
-            ],
+            options: STYLE_OPTIONS,
           },
         },
       },
@@ -279,15 +267,45 @@ export class LeapmotorMateCardEditor extends LitElement {
   private _syncError?: string;
   /** What the button would write, waiting for a yes; empty means everything is up to date. */
   private _changes?: Change[];
+  private _timer?: ReturnType<typeof setTimeout>;
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._timer);
+  }
+
+  /** Compares once the settings rest, so a change that is not applied yet shows. Only reads. */
+  updated(changed: Map<string, unknown>) {
+    if (!changed.has('_config')) return;
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => {
+      const { hass, _config: config } = this;
+      if (hass?.user?.is_admin && config && this._relevant(hass, presetsOf(hass, config)))
+        void this._check();
+    }, 800);
+  }
+
+  /** Whether there is anything to compare: a preset needs the script, or automations exist. */
+  private _relevant(hass: HomeAssistant, presets: Preset[]) {
+    return (
+      needsScript(presets) ||
+      Object.values(hass.states).some((s) =>
+        String(s.attributes.id ?? '').startsWith('leapmotor_mate_card_'),
+      )
+    );
+  }
 
   private async _check() {
-    const hass = this.hass!;
-    const res = resolveVehicle(hass, this._config!);
+    const config = this._config!;
+    // The card's language and units, so names and notification texts match what it shows.
+    const hass = withOptions(this.hass!, config);
+    const res = resolveVehicle(hass, config);
     if (!res.ok) return;
     this._syncError = undefined;
     try {
-      const presets = presetsOf(hass, this._config!);
-      this._changes = await planSync(hass, presets, res.entities, res.deviceId);
+      const changes = await planSync(hass, presetsOf(hass, config), res.entities, res.deviceId);
+      // A list made for other settings must not be confirmed.
+      if (config === this._config) this._changes = changes;
     } catch (e) {
       this._syncError = String((e as { message?: string })?.message ?? e);
     }
@@ -308,14 +326,12 @@ export class LeapmotorMateCardEditor extends LitElement {
 
   /** The only way the card writes scripts and automations: an admin asks, reads and confirms. */
   private _sync(hass: HomeAssistant, presets: Preset[]) {
-    const scheduled = Object.values(hass.states).some((s) =>
-      String(s.attributes.id ?? '').startsWith('leapmotor_mate_card_'),
-    );
-    if (!needsScript(presets) && !scheduled) return nothing;
+    if (!this._relevant(hass, presets)) return nothing;
     if (!hass.user?.is_admin) return html`<p class="help">${t(hass, 'editor.sync_admin')}</p>`;
     const changes = this._changes;
     return html`<div class="sync">
       <p>${t(hass, changes?.length === 0 ? 'editor.sync_done' : 'editor.sync_help')}</p>
+      ${changes?.length ? html`<p class="pending">${t(hass, 'editor.sync_pending')}</p>` : nothing}
       ${
         changes?.length
           ? html`<ul>
@@ -523,6 +539,10 @@ export class LeapmotorMateCardEditor extends LitElement {
     }
     .sync ul {
       padding-left: 20px;
+    }
+    .sync .pending {
+      color: var(--warning-color, #f59e0b);
+      font-weight: 600;
     }
     .script {
       display: grid;

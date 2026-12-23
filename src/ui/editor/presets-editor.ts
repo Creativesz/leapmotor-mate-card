@@ -9,6 +9,7 @@ import {
   undoOf,
 } from '../../core/commands';
 import { t } from '../../core/i18n';
+import { toHex, toRgb, type Rgb } from '../../core/colors';
 import { convert } from '../../core/units';
 import { defaultPresets } from '../../core/presets';
 import { WEEKDAYS, dayName, scheduleText } from '../../core/schedule';
@@ -21,7 +22,6 @@ type StepType = PresetStep['type'];
 type AcMode = Extract<PresetStep, { type: 'ac_mode' }>['mode'];
 type HeatTarget = Extract<PresetStep, { type: 'heat' }>['target'];
 type Data = Record<string, unknown>;
-type Rgb = [number, number, number];
 
 const AC_MODES: AcMode[] = [
   'auto',
@@ -72,12 +72,6 @@ function samples(type: StepType): PresetStep[] {
   if (type === 'ac_mode') return AC_MODES.map((mode) => ({ type, mode }));
   if (type === 'heat') return HEAT_TARGETS.map((target) => ({ type, target, on: true }));
   return [DEFAULT_STEP[type]];
-}
-
-const toHex = (rgb: Rgb) => `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-function toRgb(hex?: string): Rgb | undefined {
-  const m = hex?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
-  return m ? ([1, 2, 3].map((i) => parseInt(m[i], 16)) as Rgb) : undefined;
 }
 
 let counter = 0;

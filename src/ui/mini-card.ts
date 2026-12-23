@@ -1,13 +1,13 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig } from '../types';
-import { num, resolveVehicle, str } from '../core/resolve';
-import { DEFAULT_STYLE, styleVars } from '../core/styles';
+import { isStale, num, resolveVehicle, str } from '../core/resolve';
+import { DEFAULT_STYLE, STYLE_OPTIONS, styleVars } from '../core/styles';
 import { LANGUAGES, t } from '../core/i18n';
 import { convert, withOptions } from '../core/units';
-import { DASH, carName, numText, statusKey } from './blocks/format';
+import { DASH, carName, moreInfo, numText, statusKey } from './blocks/format';
 import { cardSurface } from './card';
-import type { ConfirmDetail, LmcConfirmDialog } from './confirm-dialog';
+import { onConfirm } from './confirm-dialog';
 
 export type MiniConfig = Pick<LmcConfig, 'device' | 'name' | 'language' | 'style' | 'colors'> & {
   type: 'custom:leapmotor-mate-mini-card';
@@ -60,12 +60,7 @@ export class LeapmotorMateMiniCard extends LitElement {
           selector: {
             select: {
               mode: 'dropdown',
-              options: [
-                { value: 'mate', label: 'Mate' },
-                { value: 'clean', label: 'Clean' },
-                { value: 'neon', label: 'Neon' },
-                { value: 'app', label: 'App' },
-              ],
+              options: STYLE_OPTIONS,
             },
           },
         },
@@ -96,19 +91,6 @@ export class LeapmotorMateMiniCard extends LitElement {
     return { columns: 6, min_columns: 4, rows: 2, min_rows: 2 };
   }
 
-  private async _onConfirm(e: CustomEvent<ConfirmDetail>) {
-    e.stopPropagation();
-    const dialog = this.renderRoot.querySelector<LmcConfirmDialog>('lmc-confirm-dialog');
-    e.detail.resolve(dialog ? await dialog.ask(e.detail.text) : false);
-  }
-
-  private _info(entityId?: string) {
-    if (!entityId) return;
-    this.dispatchEvent(
-      new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }),
-    );
-  }
-
   render() {
     const config = this._config;
     if (!config) return html``;
@@ -129,18 +111,19 @@ export class LeapmotorMateMiniCard extends LitElement {
     const range = num(hass, ents.range);
     const charging = str(hass, ents.charging) === 'on';
     const level = charging ? 'charging' : battery !== null && pct < 20 ? 'low' : '';
-    const status = t(hass, `status.${statusKey(hass, ents)}`);
+    const stale = isStale(hass, ents);
+    const status = t(hass, stale ? 'header.stale' : `status.${statusKey(hass, ents)}`);
     const rangeUnit = ents.range ? hass.states[ents.range]?.attributes.unit_of_measurement : '';
-    return html`<ha-card style=${vars} @lmc-confirm=${this._onConfirm}>
+    return html`<ha-card style=${vars} @lmc-confirm=${onConfirm}>
       <div class="mini ${level}">
         <button
           class="info"
           aria-label="${t(hass, 'tile.battery')}: ${battery === null ? DASH : `${Math.round(battery)}%`}"
-          @click=${() => this._info(ents.battery)}
+          @click=${() => ents.battery && moreInfo(this, ents.battery)}
         >
           <span class="top">
             <span class="name">${carName(hass, ents, full)}</span>
-            <span class="status">${status}</span>
+            <span class="status ${stale ? 'stale' : ''}">${status}</span>
           </span>
           <span class="figures">
             <span class="battery"
@@ -216,6 +199,9 @@ export class LeapmotorMateMiniCard extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      .stale {
+        color: var(--lmc-c-warning);
       }
       .figures {
         display: flex;

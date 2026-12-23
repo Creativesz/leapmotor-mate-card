@@ -85,3 +85,11 @@ export function carColorHex(config: Pick<LmcConfig, 'car_color'>): string | unde
   if (!c) return undefined;
   return CAR_COLORS.find((x) => x.id === c)?.hex ?? (HEX.test(c) ? c : undefined);
 }
+
+export type Rgb = [number, number, number];
+export const toHex = (rgb: Rgb) => `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+/** Only #rrggbb: other values (css names, vars) stay in the config and the picker shows empty. */
+export function toRgb(hex?: string): Rgb | undefined {
+  const m = hex?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  return m ? ([1, 2, 3].map((i) => parseInt(m[i], 16)) as Rgb) : undefined;
+}

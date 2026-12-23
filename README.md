@@ -92,11 +92,16 @@ the visual editor:
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Active now**: one row of chips with only what is switched on at this moment: the climate with its target temperature and fan level, heated or ventilated seats (with their level), heated steering wheel and heated mirrors. A tap on a chip switches that one off. When nothing is on it says so.
+- **Climate**: a slider for the target temperature and a button that switches the climate on or
+  off, without a preset. Changing the temperature also switches the climate on.
 - **Heating**: on/off sliders for the driver seat, passenger seat and steering wheel, sent with
   Mate's buttons for the chosen car. A seat goes on at level 3 and the wheel at level 2. After a
   change the sliders wait until the car answers.
 - **Charge limit**: under the last charge, a slider for the car's charge limit (50–100 %). It is sent when you let go; the car confirms after a minute or so, and the slider shows the value you asked for until then.
-  When Mate's charge schedule entity reports a plan, it shows under the slider.
+- **Charging window**: under the charge limit, set the start and end time and switch scheduled
+  charging on or off. The days and the charge limit the car already has are kept. Mate only reports
+  the plan after it has been set here or by an automation, so a window you set in the car or in Mate
+  does not show.
 - Tap the battery percentage, range, state, speed or gear for its history, and a trip or charge for
   its recap.
 - After a command all command buttons and sliders wait 30 seconds, or as long as a preset is
@@ -150,11 +155,11 @@ All options:
 | `car_color`     | per model                                                 | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                                                                                                                                      |
 | `colors`        | from the style                                            | Own colours as `#rrggbb`: `accent` (the highlight colour: lit buttons, links such as "All", the battery while charging, presets without their own colour), `background` (the card), `surface` (the panels), `text`; also `ok`, `warning`, `alert`, `radius` (px) and `glow: false`.           |
 | `animations`    | off                                                       | A moving shine over the battery bar while charging. Never moves when the device asks for reduced motion.                                                                                                                                                                                      |
-| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `heating`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                                                                                                               |
+| `blocks`        | all but `v2l`                                             | The parts to show, in order: `header`, `status`, `car`, `active`, `climate`, `heating`, `quick_actions`, `presets`, `charges`, `v2l`, `trips`, `location`.                                                                                                                                    |
 | `quick_actions` | `lock`, `find_car`, `trunk`, `windows`, `preheat_battery` | Any of: `lock`, `trunk`, `windows`, `sunshade` (each one button that shows the state and does the opposite: green locked, orange not locked or open), `find_car`, `preheat_battery`, `unlock_charge_cable`. Older ids such as `unlock`, `open_trunk` or `close_windows` mean the same button. |
 | `trips_count`   | `5`                                                       | How many recent trips to show. The card works them out from the history.                                                                                                                                                                                                                      |
 | `charges_count` | `3`                                                       | How many charge sessions to show.                                                                                                                                                                                                                                                             |
-| `history_days`  | `7`                                                       | How many days of history trips and charges are read from.                                                                                                                                                                                                                                     |
+| `history_days`  | `7`                                                       | How many days of history trips and charges are read from. Home Assistant keeps 10 days by default (`recorder` → `purge_keep_days`).                                                                                                                                                           |
 | `tyre_range`    | `[2.2, 2.9]`                                              | Tyre pressures (bar) outside this range are marked.                                                                                                                                                                                                                                           |
 | `presets`       | five defaults                                             | Climate presets, see below.                                                                                                                                                                                                                                                                   |
 
@@ -197,7 +202,8 @@ editor this is **Schedule** under each preset. The card turns it into a Home Ass
 named "Leapmotor Mate card: <preset>", which runs the preset through the helper script, also when
 no one has the dashboard open. Nothing is written by itself: an administrator opens the card editor,
 chooses **Set up in Home Assistant…** under Presets, checks the list of what will be created,
-overwritten and deleted, and confirms. Do that again after changing a schedule. Use one card per
+overwritten and deleted, and confirms. Do that again after changing a schedule; the editor shows
+when something is not applied yet. Use one card per
 car for schedules: the list of a second card for the same car would offer to delete them.
 
 ## Presets with a time limit
@@ -287,7 +293,7 @@ sequence:
 
 For a phone's home screen there is also **Leapmotor Mate Mini Card**: battery with a bar, range,
 whether the car is parked, driving or charging, and the lock button, in one row. Tap the battery
-for its history.
+for its history. When Mate's data is old it says so instead of the status.
 
 ```yaml
 type: custom:leapmotor-mate-mini-card

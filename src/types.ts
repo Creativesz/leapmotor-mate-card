@@ -7,6 +7,7 @@ export type BlockName =
   | 'presets'
   | 'quick_actions'
   | 'active'
+  | 'climate'
   | 'heating'
   | 'trips'
   | 'charges'

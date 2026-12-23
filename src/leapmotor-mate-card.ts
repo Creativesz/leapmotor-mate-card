@@ -9,6 +9,8 @@ import './ui/blocks/presets';
 import './ui/blocks/quick-actions';
 import './ui/blocks/active';
 import './ui/blocks/charge-limit';
+import './ui/blocks/charge-window';
+import './ui/blocks/climate';
 import './ui/blocks/trips';
 import './ui/blocks/charges';
 import './ui/blocks/v2l';

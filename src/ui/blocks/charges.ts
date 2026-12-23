@@ -46,7 +46,12 @@ export class LmcCharges extends HistoryBlock<ChargeSession> {
           .config=${this.config}
         ></lmc-charge-limit>`
       : nothing;
-    return html`${this.renderLive(hass, ents)}${slider}`;
+    const window = html`<lmc-charge-window
+      .hass=${hass}
+      .ents=${ents}
+      .config=${this.config}
+    ></lmc-charge-window>`;
+    return html`${this.renderLive(hass, ents)}${slider}${window}`;
   }
 
   private renderLive(hass: HomeAssistant, ents: VehicleEntities) {

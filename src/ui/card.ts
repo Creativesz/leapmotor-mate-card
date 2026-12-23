@@ -1,13 +1,14 @@
-import { LitElement, css, html } from 'lit';
+import { LitElement, css, html, type PropertyValues } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import type { BlockName, HomeAssistant, LmcConfig } from '../types';
 import { resolveVehicle, type VehicleEntities } from '../core/resolve';
+import { SCRIPT_ENTITY } from '../core/ha-script';
 import { hasActiveSources } from '../core/active';
 import { DEFAULT_STYLE, styleVars } from '../core/styles';
 import { t } from '../core/i18n';
 import { withOptions } from '../core/units';
-import type { ConfirmDetail, LmcConfirmDialog } from './confirm-dialog';
+import { onConfirm } from './confirm-dialog';
 
 /** Every block, in the default order; V2L is opt-in (few owners use it). */
 export const ALL_BLOCKS: BlockName[] = [
@@ -15,6 +16,7 @@ export const ALL_BLOCKS: BlockName[] = [
   'status',
   'car',
   'active',
+  'climate',
   'heating',
   'quick_actions',
   'presets',
@@ -34,6 +36,7 @@ const BLOCK_PART: Record<BlockName, [Panel, string]> = {
   status: ['battery', 'lmc-status'],
   car: ['car', 'lmc-car'],
   active: ['car', 'lmc-active'],
+  climate: ['car', 'lmc-climate'],
   heating: ['car', 'lmc-heating'],
   quick_actions: ['car', 'lmc-quick-actions'],
   presets: ['car', 'lmc-presets'],
@@ -51,6 +54,7 @@ const BLOCK_SIZE: Record<BlockName, number> = {
   status: 6,
   car: 5,
   active: 2,
+  climate: 3,
   heating: 3,
   quick_actions: 3,
   presets: 1,
@@ -110,6 +114,28 @@ export class LeapmotorMateCard extends LitElement {
 
   hass?: HomeAssistant;
   private _config?: LmcConfig;
+  /** The entities of the last drawing, and when that was. */
+  private _watched: string[] = [];
+  private _drawnAt = 0;
+
+  /**
+   * Home Assistant hands over `hass` on every change of anything; draw only for what the card shows,
+   * and once a minute so "last seen" and the stale warning move along.
+   */
+  shouldUpdate(changed: PropertyValues) {
+    const old = changed.get('hass') as HomeAssistant | undefined;
+    const hass = this.hass;
+    if (changed.size !== 1 || !old || !hass) return true;
+    return (
+      Date.now() - this._drawnAt > 60_000 ||
+      (['entities', 'devices', 'themes', 'locale', 'language', 'user'] as const).some(
+        (k) => old[k] !== hass[k],
+      ) ||
+      [...this._watched, SCRIPT_ENTITY, 'zone.home'].some(
+        (id) => old.states[id] !== hass.states[id],
+      )
+    );
+  }
 
   static getStubConfig(): Partial<LmcConfig> {
     return { type: 'custom:leapmotor-mate-card', style: DEFAULT_STYLE };
@@ -137,18 +163,13 @@ export class LeapmotorMateCard extends LitElement {
     return { columns: 12, min_columns: 6, rows: 'auto' };
   }
 
-  private async _onConfirm(e: CustomEvent<ConfirmDetail>) {
-    e.stopPropagation();
-    const dialog = this.renderRoot.querySelector<LmcConfirmDialog>('lmc-confirm-dialog');
-    e.detail.resolve(dialog ? await dialog.ask(e.detail.text) : false);
-  }
-
   /** Blocks known to draw nothing are left out, so a panel never stays as an empty box. */
   private _shows(b: BlockName, ents: VehicleEntities): boolean {
     // No presets key means the defaults; an empty list means the user removed them all.
     if (b === 'presets') return this._config?.presets?.length !== 0;
     if (b === 'location') return !!ents.location;
     if (b === 'active') return hasActiveSources(ents);
+    if (b === 'climate') return !!(ents.ac_target_temperature ?? ents.a_c_auto);
     if (b === 'v2l') return !!(ents.v2l_active ?? ents.v2l_power ?? ents.v2l_session_energy);
     return true;
   }
@@ -164,6 +185,8 @@ export class LeapmotorMateCard extends LitElement {
       const key = res.reason === 'multiple_devices' ? 'error.pick_device' : 'error.no_device';
       return html`<ha-card style=${vars}><div class="message">${t(hass, key)}</div></ha-card>`;
     }
+    this._watched = Object.values(res.entities);
+    this._drawnAt = Date.now();
     const parts = this._blocks
       .filter((b) => this._shows(b, res.entities))
       .map((b) => BLOCK_PART[b]);
@@ -182,7 +205,7 @@ export class LeapmotorMateCard extends LitElement {
       panels.length > 3
         ? [...panels.slice(0, 2), html`<div class="side">${panels.slice(2)}</div>`]
         : panels;
-    return html`<ha-card style=${vars} @lmc-confirm=${this._onConfirm}>
+    return html`<ha-card style=${vars} @lmc-confirm=${onConfirm}>
       <div class="panels">${cols}</div>
       <lmc-confirm-dialog .hass=${hass}></lmc-confirm-dialog>
     </ha-card>`;

@@ -85,9 +85,10 @@ export class LmcHeating extends LitElement {
     lock();
     clearTimeout(this._timer);
     this._timer = setTimeout(() => {
-      if (!retry) return void this._set(row, value, true);
+      // Locked again means something else was sent since: resending would knock that one out.
+      if (!retry && !locked()) return void this._set(row, value, true);
       this._asked = null;
-      this._note = t(this.hass!, 'step.not_confirmed', { seconds: (BUSY_MS * 2) / 1000 });
+      this._note = t(this.hass!, 'qa.unconfirmed');
     }, BUSY_MS);
     try {
       await hass!.callService('button', 'press', undefined, {

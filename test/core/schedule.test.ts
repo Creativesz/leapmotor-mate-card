@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseSchedule } from '../../src/ui/blocks/charge-limit';
+import { parseSchedule } from '../../src/ui/blocks/charge-window';
 import {
   applySync,
   automationId,
@@ -126,15 +126,18 @@ describe('scheduled presets', () => {
 });
 
 describe('parseSchedule', () => {
-  it('gives the window only when charging on a schedule is on', () => {
+  it('reads the plan the way Mate echoes it', () => {
     const json = (o: object) => JSON.stringify(o);
-    expect(parseSchedule(json({ chargeEnable: 1, starttime: '23:00', endtime: '06:00' }))).toEqual({
+    // Mate echoes a write as {start, stop, soc, active, days}.
+    expect(parseSchedule(json({ start: '23:00', stop: '06:00', active: true }))).toEqual({
       start: '23:00',
       end: '06:00',
+      active: true,
     });
-    expect(
-      parseSchedule(json({ chargeEnable: 0, starttime: '23:00', endtime: '06:00' })),
-    ).toBeNull();
+    expect(parseSchedule(json({ start: '23:00', stop: '06:00', active: false }))?.active).toBe(
+      false,
+    );
+    expect(parseSchedule(json({ soc: 90 }))).toBeNull();
     expect(parseSchedule('not json')).toBeNull();
     expect(parseSchedule(null)).toBeNull();
   });

@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing, svg } from 'lit';
+import { LockWatch, lock, locked } from '../../core/lock';
 import { styleMap } from 'lit/directives/style-map.js';
 import type { HomeAssistant, LmcConfig } from '../../types';
 import { num, str, type VehicleEntities } from '../../core/resolve';
@@ -66,6 +67,7 @@ export class LmcCar extends LitElement {
   config?: LmcConfig;
   private _lockPending = false;
   private _photoFailed?: string;
+  protected readonly lockWatch = new LockWatch(this);
   /** `image`: unset = Leapmotor's photo, 'drawing' = the diagram, else a URL. */
   private _photoUrl(): { url: string; credit: boolean } | undefined {
     const img = this.config?.image;
@@ -79,13 +81,14 @@ export class LmcCar extends LitElement {
   private async _tapLock(id: string) {
     const hass = this.hass!;
     const state = str(hass, id);
-    if (this._lockPending) return;
     if (state !== 'locked' && state !== 'unlocked') return moreInfo(this, id);
+    if (this._lockPending || locked()) return;
     const action = state === 'locked' ? 'unlock' : 'lock';
     if (NEEDS_CONFIRM.has(action) && !(await confirm(this, t(hass, 'confirm.unlock')))) return;
     const c = quickActionCall(action, this.ents!);
     if (!c) return;
     this._lockPending = true;
+    lock();
     try {
       await hass.callService(c.domain, c.service, c.data, c.target);
       await waitForState(() => this.hass!, id, action === 'lock' ? 'locked' : 'unlocked');
@@ -154,8 +157,8 @@ export class LmcCar extends LitElement {
     const windowOpen = (c: Corner) =>
       ents[`window_${DOOR_OF[c]}`] ? this._open(`window_${DOOR_OF[c]}`) : anyWindow;
     const roofOpen = this._open('sunshade') || (num(hass, ents.sunshade_position) ?? 0) > 0;
-    const lock = ents.door_lock;
-    const lockState = lock ? str(hass, lock) : null;
+    const lockId = ents.door_lock;
+    const lockState = lockId ? str(hass, lockId) : null;
     const color = this.config ? carColorHex(this.config) : undefined;
     return html`<div class="car" style=${styleMap(color ? { '--lmc-car': color } : {})}>
       <svg viewBox="0 0 100 220" aria-hidden="true">
@@ -214,7 +217,7 @@ export class LmcCar extends LitElement {
         </button>`;
       })}
       ${
-        lock
+        lockId
           ? html`<button
               class="lock ${lockState ?? ''} ${this._lockPending ? 'pending' : ''}"
               aria-label="${t(hass, 'tile.lock')}: ${
@@ -224,7 +227,8 @@ export class LmcCar extends LitElement {
                     ? t(hass, `state.${lockState}`)
                     : DASH
               }"
-              @click=${() => void this._tapLock(lock)}
+              ?disabled=${(lockState === 'locked' || lockState === 'unlocked') && locked()}
+              @click=${() => void this._tapLock(lockId)}
             >
               ${lockGlyph(lockState !== 'unlocked')}
             </button>`

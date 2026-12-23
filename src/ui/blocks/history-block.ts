@@ -111,7 +111,16 @@ export abstract class HistoryBlock<Row> extends LitElement {
   updated() {
     const { hass, ents } = this;
     if (!hass || !ents || this._inFlight) return;
-    const watch = `${str(hass, ents.charging)}|${str(hass, ents.state)}`;
+    // Anything that changes what is asked or how it is read, besides the car starting or stopping.
+    const c = this.config;
+    const watch = [
+      str(hass, ents.charging),
+      str(hass, ents.state),
+      c?.history_days,
+      c?.vehicle_model,
+      c?.capacity_kwh,
+      ...this.keys.map((k) => ents[k]),
+    ].join('|');
     if (watch === this._watch && Date.now() - this._fetchedAt < REFETCH_MS) return;
     void this._fetch(hass, ents, watch);
   }

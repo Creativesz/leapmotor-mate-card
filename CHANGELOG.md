@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.13.0
+
+- **New: Climate** block: set the target temperature and switch the climate on or off without a
+  preset. Changing the temperature also switches the climate on. If you chose your own blocks,
+  switch it on in the card editor under **What to show**.
+- **New: set the charging window** from the card, under the charge limit.
+- **Fixed: the charging window never showed.** The card read the plan in another format than Mate
+  sends it.
+- **Fixed:** the lock on the drawn car and a second try of seat heating could send a command while
+  another was still under way.
+- **Fixed:** the charge limit said "Sent" when the car had not confirmed it.
+- **Fixed:** trips and charges now reload at once after you change the car, model or number of days.
+- **Fixed:** the mini card now warns when the data is old.
+- The card editor shows when a schedule change is not applied yet, and uses the card's language and
+  units in what it writes.
+- The card redraws only when something it shows changes. The confirm dialog keeps keyboard focus.
+
 ## v0.12.1
 
 - **Fixed: a double shadow** under the Leapmotor car photo.

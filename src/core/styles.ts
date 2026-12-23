@@ -31,6 +31,14 @@ const matePalette: Palette = {
 
 export const DEFAULT_STYLE: StyleName = 'mate';
 
+/** The choices both editors offer; style names are not translated. */
+export const STYLE_OPTIONS: { value: StyleName; label: string }[] = [
+  { value: 'mate', label: 'Mate' },
+  { value: 'clean', label: 'Clean' },
+  { value: 'neon', label: 'Neon' },
+  { value: 'app', label: 'App' },
+];
+
 export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
   mate: { light: matePalette, dark: matePalette },
   // Follows the active HA theme, which already handles light/dark.
