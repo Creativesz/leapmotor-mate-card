@@ -68,6 +68,8 @@ describe('STYLES', () => {
     expect(night['--lmc-sky-default']).toContain('gradient');
     expect(night['--lmc-car-scene-default']).toMatch(/^url\("data:image\/svg\+xml,/);
     expect(day['--lmc-car-scene-default']).not.toBe(night['--lmc-car-scene-default']);
+    expect(night['--lmc-car-shadow-default']).toBe('none');
+    expect(day['--lmc-car-shadow-default']).toBe('none');
     expect(night['--lmc-sky']).toBeUndefined();
     expect(styleVars({ ...cfg, colors: { background: '#000' } }, true)['--lmc-sky']).toBe('none');
     expect(styleVars({ ...base, style: 'mate' }, true)['--lmc-sky-default']).toBeUndefined();

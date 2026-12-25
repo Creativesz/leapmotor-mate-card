@@ -372,7 +372,10 @@ export class LmcCar extends LitElement {
         right: 15%;
         height: 22px;
         border-radius: 50%;
-        background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent);
+        background: var(
+          --lmc-car-shadow-default,
+          radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent)
+        );
       }
       .car {
         --lmc-body: var(--lmc-car, var(--lmc-c-surface));

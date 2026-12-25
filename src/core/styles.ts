@@ -118,6 +118,8 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
       '--lmc-panel-edge':
         'inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45)',
       '--lmc-car-scene': OCEAN_DAY,
+      // The car stands in the scene, and most pictures bring their own shadow.
+      '--lmc-car-shadow': 'none',
     },
     dark: {
       '--lmc-accent': '#ff8fc0',
@@ -137,6 +139,8 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
       '--lmc-panel-edge':
         'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 24px rgba(155, 231, 245, 0.06)',
       '--lmc-car-scene': OCEAN_NIGHT,
+      // The car stands in the scene, and most pictures bring their own shadow.
+      '--lmc-car-shadow': 'none',
     },
   },
 };
