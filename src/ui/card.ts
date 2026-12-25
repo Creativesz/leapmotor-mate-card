@@ -96,7 +96,7 @@ export const cardSurface = css`
     position: relative;
     overflow: hidden;
     padding: 0;
-    background: var(--lmc-c-bg);
+    background: var(--lmc-sky, var(--lmc-sky-default, none)) var(--lmc-c-bg);
     color: var(--lmc-c-text);
     border-radius: var(--lmc-c-radius);
     box-shadow: var(--lmc-glow, var(--lmc-glow-default));
@@ -238,7 +238,13 @@ export class LeapmotorMateCard extends LitElement {
         padding: 20px;
         border: 1px solid var(--lmc-line);
         border-radius: var(--lmc-c-radius-inner);
-        background: var(--lmc-c-surface);
+        /* Solid, unless the style lets its sky shine through. */
+        background: color-mix(
+          in srgb,
+          var(--lmc-c-surface) var(--lmc-panel-fill-default, 100%),
+          transparent
+        );
+        box-shadow: var(--lmc-panel-edge-default, none);
       }
       @container (max-width: 399px) {
         .panels,

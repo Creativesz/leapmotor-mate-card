@@ -264,7 +264,7 @@
   "qa.tap_open": "Tap to open",
   "qa.tap_close": "Tap to close",
   "editor.colors_custom": "Own colours",
-  "editor.help.style": "Mate: always dark blue. Clean: follows your Home Assistant theme. Neon: dark with a glow. App: light or dark, follows Home Assistant.",
+  "editor.help.style": "Mate: always dark blue. Clean: follows your Home Assistant theme. Neon: dark with a glow. App: light or dark, follows Home Assistant. Biscayne Ocean Drive: Miami sunrise or sunset, follows Home Assistant.",
   "editor.help.colors_custom": "Choose the colours yourself. Accent is the highlight colour: the lit buttons, links such as \"All\", the battery while charging and presets without their own colour. Background is the card, panels are the blocks on it.",
   "editor.help.animations": "A moving shine over the battery bar while the car is charging. Off by default; it never moves for people who have reduced motion turned on.",
   "active.title": "Active now",

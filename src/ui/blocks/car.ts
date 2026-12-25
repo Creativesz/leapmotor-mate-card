@@ -318,6 +318,30 @@ export class LmcCar extends LitElement {
         width: 100%;
         padding-bottom: 8px;
       }
+      /* The scene a style may put behind the car; it fades out towards the panel's edges. */
+      .photo::before,
+      .car::before {
+        --lmc-fade:
+          linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent),
+          linear-gradient(transparent, #000 16%, #000 80%, transparent);
+        content: '';
+        position: absolute;
+        inset: -14px -12px 0;
+        background: var(--lmc-car-scene-default, none) center / cover no-repeat;
+        -webkit-mask: var(--lmc-fade);
+        mask: var(--lmc-fade);
+        -webkit-mask-composite: source-in;
+        mask-composite: intersect;
+        pointer-events: none;
+      }
+      /* Quieter behind the drawing: the tyre pressures are written over it. */
+      .car::before {
+        --lmc-fade:
+          linear-gradient(90deg, transparent 12%, #000 30%, #000 70%, transparent 88%),
+          linear-gradient(transparent, #000 16%, #000 80%, transparent);
+        inset: 0 -64px;
+        opacity: 0.4;
+      }
       .photo img {
         position: relative;
         z-index: 1;
@@ -348,7 +372,10 @@ export class LmcCar extends LitElement {
         right: 15%;
         height: 22px;
         border-radius: 50%;
-        background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent);
+        background: var(
+          --lmc-car-shadow-default,
+          radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent)
+        );
       }
       .car {
         --lmc-body: var(--lmc-car, var(--lmc-c-surface));

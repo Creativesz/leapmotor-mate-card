@@ -169,6 +169,12 @@ export class LeapmotorMateMiniCard extends LitElement {
         align-items: center;
         gap: 12px;
         padding: 14px 12px 14px 16px;
+        /* A veil over the style's sky, so the small text stays readable. */
+        background: color-mix(
+          in srgb,
+          var(--lmc-c-surface) var(--lmc-mini-fill-default, 0%),
+          transparent
+        );
       }
       .info {
         flex: 1;

@@ -264,7 +264,7 @@
   "qa.tap_open": "Klepnutím otevřete",
   "qa.tap_close": "Klepnutím zavřete",
   "editor.colors_custom": "Vlastní barvy",
-  "editor.help.style": "Mate: vždy tmavě modrá. Clean: řídí se motivem Home Assistant. Neon: tmavý se září. App: světlý nebo tmavý, řídí se Home Assistant.",
+  "editor.help.style": "Mate: vždy tmavě modrá. Clean: řídí se motivem Home Assistant. Neon: tmavý se září. App: světlý nebo tmavý, řídí se Home Assistant. Biscayne Ocean Drive: východ nebo západ slunce v Miami, řídí se Home Assistant.",
   "editor.help.colors_custom": "Vyberte barvy sami. Zvýraznění je barva rozsvícených tlačítek, odkazů jako „Vše“, baterie při nabíjení a předvoleb bez vlastní barvy. Pozadí je karta, plochy jsou bloky na ní.",
   "editor.help.animations": "Pohyblivý lesk na ukazateli baterie během nabíjení. Ve výchozím stavu vypnuto; nikdy se nehýbe, když máte zapnuté „omezit pohyb“.",
   "active.title": "Právě aktivní",

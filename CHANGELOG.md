@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **New style: Biscayne Ocean Drive.** Glass panels over a Miami sky, with the sun behind the car:
+  sunrise in light mode, sunset in dark mode. It matches the Biscayne theme for Home Assistant and
+  also works without it. Choose it under **Appearance → Style**, also for the mini card.
+
 ## v0.13.0
 
 - **New: Climate** block: set the target temperature and switch the climate on or off without a

@@ -246,6 +246,30 @@ const variants: {
     language: 'nl',
     config: { style: 'app', car_color: 'metallic-black' },
   },
+  {
+    caption: 'Biscayne Ocean Drive, night',
+    page: 'dark',
+    dark: true,
+    config: {
+      style: 'ocean-drive',
+      vehicle_model: 'b05-67',
+      car_color: 'lightning-yellow',
+      name: 'B05',
+    },
+    states: { climate: 'on', fan_level: '3', seat_heating_driver: '2', steering_wheel_heat: '1' },
+  },
+  {
+    caption: 'Biscayne Ocean Drive, day',
+    page: 'light',
+    dark: false,
+    config: {
+      style: 'ocean-drive',
+      vehicle_model: 'b05-67',
+      car_color: 'lightning-yellow',
+      name: 'B05',
+    },
+    states: { climate: 'on', fan_level: '3', seat_heating_driver: '2', steering_wheel_heat: '1' },
+  },
 ];
 
 const params = new URLSearchParams(location.search);
