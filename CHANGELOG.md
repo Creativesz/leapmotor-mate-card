@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.14.0
 
 - **New style: Biscayne Ocean Drive.** Glass panels over a Miami sky, with the sun behind the car:
   sunrise in light mode, sunset in dark mode. It matches the Biscayne theme for Home Assistant and
