@@ -264,7 +264,7 @@
   "qa.tap_open": "Toque para abrir",
   "qa.tap_close": "Toque para fechar",
   "editor.colors_custom": "Cores próprias",
-  "editor.help.style": "Mate: sempre azul escuro. Clean: segue o tema do Home Assistant. Neon: escuro com brilho. App: claro ou escuro, segue o Home Assistant.",
+  "editor.help.style": "Mate: sempre azul escuro. Clean: segue o tema do Home Assistant. Neon: escuro com brilho. App: claro ou escuro, segue o Home Assistant. Biscayne Ocean Drive: nascer ou pôr do sol em Miami, segue o Home Assistant.",
   "editor.help.colors_custom": "Escolha as cores. O destaque é a cor de realce: botões acesos, ligações como «Todos», a bateria a carregar e predefinições sem cor própria. Fundo é o cartão, superfícies são os blocos.",
   "editor.help.animations": "Um brilho em movimento na barra da bateria enquanto o carro carrega. Desligado por defeito; nunca se mexe com «reduzir movimento» ativo.",
   "active.title": "Ativo agora",

@@ -88,7 +88,7 @@ Edit a dashboard, choose **Add card** and pick **Leapmotor Mate Card**. Everythi
 the visual editor:
 
 - **General**: the car, a name, the units, how dates and times are written, and the model with its version and battery, such as **B05 — Design ProMax — 67.1 kWh** (used for the range at 100 %).
-- **Appearance**: the style (Mate, Clean, Neon or App; all with the same rounded corners), the car picture, the paint colour, **Own colours** (accent, background, panels and text) and **Animations**.
+- **Appearance**: the style (Mate, Clean, Neon, App or Biscayne Ocean Drive; all with the same rounded corners), the car picture, the paint colour, **Own colours** (accent, background, panels and text) and **Animations**.
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Active now**: one row of chips with only what is switched on at this moment: the climate with its target temperature and fan level, heated or ventilated seats (with their level), heated steering wheel and heated mirrors. A tap on a chip switches that one off. When nothing is on it says so.
@@ -150,7 +150,7 @@ All options:
 | `units`         | as Home Assistant                                         | `metric` or `imperial`. Preset temperatures and `tyre_range` are still set in °C and bar.                                                                                                                                                                                                     |
 | `date_format`   | your profile                                              | A locale for dates and times, e.g. `nl-NL`, `de-DE`, `en-GB`, `en-US` or `sv-SE` (2026-12-31).                                                                                                                                                                                                |
 | `vehicle_model` | none                                                      | Model and battery, e.g. `b05-67`, `b10-56`, `c10-82`, `t03-37`, or `custom` with `capacity_kwh`.                                                                                                                                                                                              |
-| `style`         | `mate`                                                    | `mate`, `clean`, `neon` or `app`.                                                                                                                                                                                                                                                             |
+| `style`         | `mate`                                                    | `mate`, `clean`, `neon`, `app` or `ocean-drive`.                                                                                                                                                                                                                                              |
 | `image`         | Leapmotor's photo                                         | `drawing` for the drawn car, or a URL to your own picture.                                                                                                                                                                                                                                    |
 | `car_color`     | per model                                                 | A paint colour id such as `galaxy-silver` or `starry-night-blue`, or a `#rrggbb` colour.                                                                                                                                                                                                      |
 | `colors`        | from the style                                            | Own colours as `#rrggbb`: `accent` (the highlight colour: lit buttons, links such as "All", the battery while charging, presets without their own colour), `background` (the card), `surface` (the panels), `text`; also `ok`, `warning`, `alert`, `radius` (px) and `glow: false`.           |
@@ -297,7 +297,7 @@ for its history. When Mate's data is old it says so instead of the status.
 
 ```yaml
 type: custom:leapmotor-mate-mini-card
-# optional: device, name, style (mate, clean, neon, app), language
+# optional: device, name, style (mate, clean, neon, app, ocean-drive), language
 ```
 
 ## Languages

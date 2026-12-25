@@ -264,7 +264,7 @@
   "qa.tap_open": "Dotknij, aby otworzyć",
   "qa.tap_close": "Dotknij, aby zamknąć",
   "editor.colors_custom": "Własne kolory",
-  "editor.help.style": "Mate: zawsze ciemnoniebieski. Clean: zgodny z motywem Home Assistant. Neon: ciemny z poświatą. App: jasny lub ciemny, zgodny z Home Assistant.",
+  "editor.help.style": "Mate: zawsze ciemnoniebieski. Clean: zgodny z motywem Home Assistant. Neon: ciemny z poświatą. App: jasny lub ciemny, zgodny z Home Assistant. Biscayne Ocean Drive: wschód lub zachód słońca w Miami, zgodny z Home Assistant.",
   "editor.help.colors_custom": "Wybierz kolory sam. Akcent to kolor wyróżnienia: podświetlone przyciski, linki jak „Wszystkie”, bateria podczas ładowania i ustawienia bez własnego koloru. Tło to karta, powierzchnie to bloki na niej.",
   "editor.help.animations": "Przesuwający się połysk na pasku baterii podczas ładowania. Domyślnie wyłączony; nie porusza się przy włączonym „ograniczeniu ruchu”.",
   "active.title": "Teraz aktywne",

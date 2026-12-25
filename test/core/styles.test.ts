@@ -61,6 +61,18 @@ describe('STYLES', () => {
     expect(STYLES.clean.light['--lmc-bg']).toBe('var(--card-background-color)');
   });
 
+  it('only Ocean Drive paints a sky, and an own background replaces it', () => {
+    const cfg: LmcConfig = { ...base, style: 'ocean-drive' };
+    const night = styleVars(cfg, true);
+    const day = styleVars(cfg, false);
+    expect(night['--lmc-sky-default']).toContain('gradient');
+    expect(night['--lmc-car-scene-default']).toMatch(/^url\("data:image\/svg\+xml,/);
+    expect(day['--lmc-car-scene-default']).not.toBe(night['--lmc-car-scene-default']);
+    expect(night['--lmc-sky']).toBeUndefined();
+    expect(styleVars({ ...cfg, colors: { background: '#000' } }, true)['--lmc-sky']).toBe('none');
+    expect(styleVars({ ...base, style: 'mate' }, true)['--lmc-sky-default']).toBeUndefined();
+  });
+
   it('every style has the same corner radius as App', () => {
     for (const st of Object.values(STYLES))
       for (const pal of [st.light, st.dark]) expect(pal['--lmc-radius']).toBe('20px');

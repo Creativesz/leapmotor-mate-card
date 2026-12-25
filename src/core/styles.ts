@@ -1,4 +1,5 @@
 import type { LmcColors, LmcConfig, StyleName } from '../types';
+import { OCEAN_DAY, OCEAN_NIGHT } from './ocean-drive';
 
 type Palette = Record<string, string>;
 
@@ -37,6 +38,7 @@ export const STYLE_OPTIONS: { value: StyleName; label: string }[] = [
   { value: 'clean', label: 'Clean' },
   { value: 'neon', label: 'Neon' },
   { value: 'app', label: 'App' },
+  { value: 'ocean-drive', label: 'Biscayne Ocean Drive' },
 ];
 
 export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
@@ -95,6 +97,48 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
       '--lmc-glow': '0 4px 16px rgba(0, 0, 0, 0.4)',
     },
   },
+  // Miami at sunrise and after sunset: glass panels over a painted sky. Pairs with the Biscayne
+  // Home Assistant theme, but does not need it.
+  'ocean-drive': {
+    light: {
+      '--lmc-accent': '#b5126a',
+      '--lmc-bg': '#fdeee9',
+      '--lmc-surface': '#ffffff',
+      '--lmc-text': '#17304a',
+      '--lmc-text-muted': '#48627a',
+      '--lmc-ok': '#006d79',
+      '--lmc-warning': '#8f4700',
+      '--lmc-alert': '#b81f3a',
+      '--lmc-radius': '20px',
+      '--lmc-glow': '0 10px 30px rgba(28, 74, 107, 0.16)',
+      '--lmc-sky':
+        'linear-gradient(170deg, #86d9e6, #c9e9e6 24%, #fbdcd3 50%, #ffbfae 72%, #9be3df)',
+      '--lmc-panel-fill': '68%',
+      '--lmc-mini-fill': '45%',
+      '--lmc-panel-edge':
+        'inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45)',
+      '--lmc-car-scene': OCEAN_DAY,
+    },
+    dark: {
+      '--lmc-accent': '#ff8fc0',
+      '--lmc-bg': '#0c2136',
+      '--lmc-surface': '#143450',
+      '--lmc-text': '#ffffff',
+      '--lmc-text-muted': '#b5d6e4',
+      '--lmc-ok': '#2fe0cb',
+      '--lmc-warning': '#ffd166',
+      '--lmc-alert': '#ff9aa5',
+      '--lmc-radius': '20px',
+      '--lmc-glow': '0 12px 32px rgba(4, 12, 28, 0.45)',
+      '--lmc-sky':
+        'linear-gradient(170deg, #1f1f4e, #54295f 28%, #853b5c 52%, #17536c 80%, #0c3450)',
+      '--lmc-panel-fill': '72%',
+      '--lmc-mini-fill': '45%',
+      '--lmc-panel-edge':
+        'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 24px rgba(155, 231, 245, 0.06)',
+      '--lmc-car-scene': OCEAN_NIGHT,
+    },
+  },
 };
 
 const COLOR_VARS: Record<keyof LmcColors, string> = {
@@ -122,5 +166,7 @@ export function styleVars(config: LmcConfig, dark: boolean): Record<string, stri
     else if (key === 'glow') vars[name] = 'none';
     else vars[name] = String(value);
   }
+  // An own background replaces the painted sky as well.
+  if (config.colors?.background) vars['--lmc-sky'] = 'none';
   return vars;
 }

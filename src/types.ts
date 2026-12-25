@@ -1,4 +1,4 @@
-export type StyleName = 'mate' | 'clean' | 'neon' | 'app';
+export type StyleName = 'mate' | 'clean' | 'neon' | 'app' | 'ocean-drive';
 export type BlockName =
   | 'header'
   | 'status'

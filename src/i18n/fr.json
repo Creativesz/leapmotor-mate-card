@@ -264,7 +264,7 @@
   "qa.tap_open": "Touchez pour ouvrir",
   "qa.tap_close": "Touchez pour fermer",
   "editor.colors_custom": "Couleurs personnelles",
-  "editor.help.style": "Mate : toujours bleu foncé. Clean : suit votre thème Home Assistant. Neon : sombre avec un halo. App : clair ou sombre, suit Home Assistant.",
+  "editor.help.style": "Mate : toujours bleu foncé. Clean : suit votre thème Home Assistant. Neon : sombre avec un halo. App : clair ou sombre, suit Home Assistant. Biscayne Ocean Drive : lever ou coucher de soleil à Miami, suit Home Assistant.",
   "editor.help.colors_custom": "Choisissez vous-même les couleurs. L’accent est la couleur de mise en avant : boutons allumés, liens comme « Tout », la batterie en charge et les préréglages sans couleur propre. Fond = la carte, surfaces = les blocs dessus.",
   "editor.help.animations": "Un reflet animé sur la barre de batterie pendant la charge. Désactivé par défaut ; il ne bouge jamais si « réduire les animations » est activé.",
   "active.title": "Actif maintenant",
