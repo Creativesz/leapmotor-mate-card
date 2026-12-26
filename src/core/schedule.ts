@@ -39,11 +39,16 @@ export function scheduleConfig(hass: HomeAssistant, preset: Preset, ents: Vehicl
     ...later,
   ];
   if (!all.length) return null;
-  const steps = scriptSteps(all, ents, {
-    run: async () => undefined,
-    name: preset.name,
-    failed: (step) => t(hass, 'script.not_confirmed', { step: stepName(hass, step) }),
-  });
+  const steps = scriptSteps(
+    all,
+    ents,
+    {
+      run: async () => undefined,
+      name: preset.name,
+      failed: (step) => t(hass, 'script.not_confirmed', { step: stepName(hass, step) }),
+    },
+    hass,
+  );
   const days = s.days?.length && s.days.length < 7 ? s.days : undefined;
   return {
     alias: `Leapmotor Mate card: ${preset.name}`,
