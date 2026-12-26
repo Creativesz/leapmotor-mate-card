@@ -39,18 +39,6 @@ export class LeapmotorMateMiniCard extends LitElement {
         ],
       schema: [
         {
-          name: 'units',
-          selector: {
-            select: {
-              mode: 'dropdown',
-              options: [
-                { value: 'metric', label: 'Metric (km, °C, bar)' },
-                { value: 'imperial', label: 'Imperial (mi, °F, psi)' },
-              ],
-            },
-          },
-        },
-        {
           name: 'device',
           selector: { device: { filter: { manufacturer: 'Leapmotor', model: 'Vehicle' } } },
         },
@@ -70,6 +58,18 @@ export class LeapmotorMateMiniCard extends LitElement {
             select: {
               mode: 'dropdown',
               options: Object.entries(LANGUAGES).map(([value, l]) => ({ value, label: l.name })),
+            },
+          },
+        },
+        {
+          name: 'units',
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: [
+                { value: 'metric', label: 'Metric (km, °C, bar)' },
+                { value: 'imperial', label: 'Imperial (mi, °F, psi)' },
+              ],
             },
           },
         },

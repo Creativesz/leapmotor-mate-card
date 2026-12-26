@@ -1,6 +1,13 @@
 import { LitElement, css, html, nothing } from 'lit';
-import type { BlockName, HomeAssistant, LmcConfig, Preset, QuickActionId } from '../../types';
-import { FAMILIES, familyOf } from '../../core/capacity';
+import type {
+  BlockName,
+  HomeAssistant,
+  LmcConfig,
+  Preset,
+  QuickActionId,
+  StyleName,
+} from '../../types';
+import { FAMILIES, MODELS, familyOf } from '../../core/capacity';
 import { CAR_COLORS, carColorHex, colorsFor, toHex, toRgb, type Rgb } from '../../core/colors';
 import { resolveVehicle } from '../../core/resolve';
 import { DEFAULT_STYLE, STYLES, STYLE_OPTIONS } from '../../core/styles';
@@ -12,10 +19,12 @@ import {
   ICONS,
   normalizeActions,
 } from '../blocks/quick-actions';
-import { configBlocks } from '../card';
+import { configBlocks, panelOf, type Panel } from '../card';
+import { carName } from '../blocks/format';
 import './toggle-list';
 import './blocks-editor';
 import './presets-editor';
+import './style-picker';
 import { presetsOf } from '../../core/presets';
 import { SCRIPT_CONFIG, SCRIPT_ENTITY, needsScript } from '../../core/ha-script';
 import { applySync, planSync, type Change } from '../../core/schedule';
@@ -25,6 +34,7 @@ const DEFAULTS = { trips_count: 5, charges_count: 3, history_days: 7 } as const;
 
 // Offered behind "Own colours"; ok/warning/alert, radius and glow still work from YAML.
 const COLOR_KEYS = ['accent', 'background', 'surface', 'text'] as const;
+const hasOwnColors = (c: LmcConfig) => COLOR_KEYS.some((k) => c.colors?.[k] !== undefined);
 /** Start values for "Own colours" when the style's own value is a theme variable. */
 const FALLBACK = {
   dark: { accent: '#03a9f4', background: '#1c1c1c', surface: '#2a2a2a', text: '#e1e1e1' },
@@ -37,7 +47,14 @@ const STYLE_VAR = {
   text: '--lmc-text',
 };
 /** Explanations under the fields that are not obvious. */
-const HELP = ['style', 'colors_custom', 'animations', 'history_days'];
+const HELP = [
+  'colors_custom',
+  'color_accent',
+  'color_background',
+  'color_surface',
+  'animations',
+  'history_days',
+];
 const DATE_LOCALES = ['nl-NL', 'de-DE', 'en-GB', 'en-US', 'sv-SE'];
 const dateSample = (locale: string) =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
@@ -68,7 +85,24 @@ const num = (extra: Record<string, unknown> = {}) => ({
   selector: { number: { mode: 'box', ...extra } },
 });
 
-type Section = 'general' | 'appearance' | 'content' | 'advanced';
+type Section = 'general' | 'appearance' | 'history' | 'regional';
+
+const SECTION_ICON: Record<string, string> = {
+  general: 'mdi:car',
+  appearance: 'mdi:palette',
+  content: 'mdi:view-dashboard-outline',
+  quick_actions: 'mdi:gesture-tap-button',
+  presets: 'mdi:air-conditioner',
+  regional: 'mdi:translate',
+};
+
+/** Fields side by side where the editor is wide enough. */
+const grid = (...schema: object[]) => ({
+  type: 'grid',
+  name: '',
+  column_min_width: '200px',
+  schema,
+});
 
 const modelFamily = (c: LmcConfig): string | undefined =>
   c.vehicle_model === 'custom' ? 'custom' : c.vehicle_model && familyOf(c.vehicle_model);
@@ -76,13 +110,116 @@ const modelFamily = (c: LmcConfig): string | undefined =>
 function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[]> {
   const mode = imageMode(config.image);
   const family = modelFamily(config);
+  const blocks = configBlocks(config.blocks);
+  const trips = blocks.includes('trips');
+  const charges = blocks.includes('charges');
   return {
+    // Everything about the car itself. The paint colours and the photo depend on the model.
     general: [
       {
         name: 'device',
         selector: { device: { filter: { manufacturer: 'Leapmotor', model: 'Vehicle' } } },
       },
       { name: 'name', selector: { text: {} } },
+      grid(
+        {
+          name: 'model_family',
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: [
+                ...FAMILIES.map((f) => ({ value: f.id, label: f.label })),
+                { value: 'custom', label: t(hass, 'editor.custom_model') },
+              ],
+            },
+          },
+        },
+        ...(family && family !== 'custom'
+          ? [
+              {
+                name: 'vehicle_model',
+                selector: {
+                  select: {
+                    mode: 'dropdown',
+                    options: (FAMILIES.find((f) => f.id === family)?.variants ?? []).map((m) => ({
+                      value: m.id,
+                      label: m.label.split(' — ').slice(1).join(' — '),
+                    })),
+                  },
+                },
+              },
+            ]
+          : []),
+        ...(config.vehicle_model === 'custom'
+          ? [
+              {
+                name: 'capacity_kwh',
+                ...num({ min: 1, max: 200, step: 0.1, unit_of_measurement: 'kWh' }),
+              },
+            ]
+          : []),
+      ),
+      grid(
+        {
+          name: 'image_mode',
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: (['photo', 'drawing', 'url'] as const).map((m) => ({
+                value: m,
+                label: t(hass, `editor.image.${m}`),
+              })),
+            },
+          },
+        },
+        ...(mode === 'url' ? [{ name: 'image_url', selector: { text: {} } }] : []),
+        {
+          name: 'car_color',
+          selector: {
+            select: {
+              mode: 'dropdown',
+              options: [
+                ...colorsFor(config.vehicle_model).map((c) => ({ value: c.id, label: c.name })),
+                { value: 'custom', label: t(hass, 'editor.car_color_option_custom') },
+              ],
+            },
+          },
+        },
+        ...(toRgb(config.car_color)
+          ? [{ name: 'car_color_custom', selector: { color_rgb: {} } }]
+          : []),
+      ),
+      grid(
+        { name: 'tyre_min', ...num({ min: 1, max: 4, step: 0.05, unit_of_measurement: 'bar' }) },
+        { name: 'tyre_max', ...num({ min: 1, max: 4, step: 0.05, unit_of_measurement: 'bar' }) },
+      ),
+    ],
+    appearance: [
+      { name: 'colors_custom', selector: { boolean: {} } },
+      ...(hasOwnColors(config)
+        ? [
+            {
+              type: 'grid',
+              name: '',
+              schema: COLOR_KEYS.map((k) => ({ name: `color_${k}`, selector: { color_rgb: {} } })),
+            },
+          ]
+        : []),
+      { name: 'animations', selector: { boolean: {} } },
+    ],
+    // Shown inside the history panel, and only for the lists that are on.
+    history: [
+      ...(trips || charges
+        ? [
+            grid(
+              ...(trips ? [{ name: 'trips_count', ...num({ min: 1, max: 50 }) }] : []),
+              ...(charges ? [{ name: 'charges_count', ...num({ min: 1, max: 50 }) }] : []),
+            ),
+            { name: 'history_days', ...num({ min: 1, max: 90 }) },
+          ]
+        : []),
+    ],
+    regional: [
       {
         name: 'language',
         selector: {
@@ -121,102 +258,38 @@ function schema(config: LmcConfig, hass: HomeAssistant): Record<Section, object[
           },
         },
       },
-      {
-        name: 'model_family',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: [
-              ...FAMILIES.map((f) => ({ value: f.id, label: f.label })),
-              { value: 'custom', label: t(hass, 'editor.custom_model') },
-            ],
-          },
-        },
-      },
-      ...(family && family !== 'custom'
-        ? [
-            {
-              name: 'vehicle_model',
-              selector: {
-                select: {
-                  mode: 'dropdown',
-                  options: (FAMILIES.find((f) => f.id === family)?.variants ?? []).map((m) => ({
-                    value: m.id,
-                    label: m.label.split(' — ').slice(1).join(' — '),
-                  })),
-                },
-              },
-            },
-          ]
-        : []),
-      ...(config.vehicle_model === 'custom'
-        ? [
-            {
-              name: 'capacity_kwh',
-              ...num({ min: 1, max: 200, step: 0.1, unit_of_measurement: 'kWh' }),
-            },
-          ]
-        : []),
     ],
-    appearance: [
-      {
-        name: 'style',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: STYLE_OPTIONS,
-          },
-        },
-      },
-      {
-        name: 'image_mode',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: (['photo', 'drawing', 'url'] as const).map((m) => ({
-              value: m,
-              label: t(hass, `editor.image.${m}`),
-            })),
-          },
-        },
-      },
-      ...(mode === 'url' ? [{ name: 'image_url', selector: { text: {} } }] : []),
-      {
-        name: 'car_color',
-        selector: {
-          select: {
-            mode: 'dropdown',
-            options: [
-              ...colorsFor(config.vehicle_model).map((c) => ({ value: c.id, label: c.name })),
-              { value: 'custom', label: t(hass, 'editor.car_color_option_custom') },
-            ],
-          },
-        },
-      },
-      ...(toRgb(config.car_color)
-        ? [{ name: 'car_color_custom', selector: { color_rgb: {} } }]
-        : []),
-      { name: 'colors_custom', selector: { boolean: {} } },
-      ...(COLOR_KEYS.some((k) => config.colors?.[k] !== undefined)
-        ? [
-            {
-              type: 'grid',
-              name: '',
-              schema: COLOR_KEYS.map((k) => ({ name: `color_${k}`, selector: { color_rgb: {} } })),
-            },
-          ]
-        : []),
-      { name: 'animations', selector: { boolean: {} } },
-    ],
-    content: [
-      { name: 'trips_count', ...num({ min: 1, max: 50 }) },
-      { name: 'charges_count', ...num({ min: 1, max: 50 }) },
-      { name: 'history_days', ...num({ min: 1, max: 90 }) },
-    ],
-    advanced: [
-      { name: 'tyre_min', ...num({ min: 1, max: 4, step: 0.05, unit_of_measurement: 'bar' }) },
-      { name: 'tyre_max', ...num({ min: 1, max: 4, step: 0.05, unit_of_measurement: 'bar' }) },
-    ],
+  };
+}
+
+/** One line per section with what is set now, so a closed section already answers the question. */
+function summaries(config: LmcConfig, hass: HomeAssistant, car?: string): Record<string, string> {
+  const model = MODELS.find((m) => m.id === config.vehicle_model);
+  const paint = CAR_COLORS.find((c) => c.id === config.car_color)?.name;
+  const panels = [...new Set(configBlocks(config.blocks).map(panelOf))];
+  const actions = normalizeActions(config.quick_actions ?? DEFAULT_QUICK_ACTIONS);
+  const lang = (hass.locale?.language ?? hass.language ?? 'en').toLowerCase().split('-')[0];
+  const line = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join(' · ');
+  return {
+    general: line(
+      config.name ?? car,
+      model?.label.split(' — ').slice(0, 2).join(' '),
+      config.vehicle_model === 'custom' && !!config.capacity_kwh && `${config.capacity_kwh} kWh`,
+      paint,
+    ),
+    appearance: line(
+      STYLE_OPTIONS.find((s) => s.value === (config.style ?? DEFAULT_STYLE))?.label,
+      hasOwnColors(config) && t(hass, 'editor.colors_custom'),
+    ),
+    content: panels.map((p) => t(hass, `editor.panel.${p}`)).join(', '),
+    quick_actions: actions.map((id) => t(hass, `qa.${id}`)).join(', '),
+    presets: presetsOf(hass, config)
+      .map((p) => p.name)
+      .join(', '),
+    regional: line(
+      (LANGUAGES[lang] ?? LANGUAGES.en).name,
+      t(hass, `editor.units_${withOptions(hass, config).lmc!.units}`),
+    ),
   };
 }
 
@@ -230,7 +303,7 @@ function formData(c: LmcConfig): FormData {
   for (const [k, v] of Object.entries(DEFAULTS)) d[k] ??= v;
   d.model_family = modelFamily(c);
   for (const k of COLOR_KEYS) d[`color_${k}`] = toRgb(c.colors?.[k]);
-  d.colors_custom = COLOR_KEYS.some((k) => c.colors?.[k] !== undefined);
+  d.colors_custom = hasOwnColors(c);
   d.image_mode = imageMode(c.image);
   d.image_url = d.image_mode === 'url' ? c.image : undefined;
   const custom = toRgb(c.car_color);
@@ -267,6 +340,8 @@ export class LeapmotorMateCardEditor extends LitElement {
   private _syncError?: string;
   /** What the button would write, waiting for a yes; empty means everything is up to date. */
   private _changes?: Change[];
+  /** Whether the car section starts open; fixed at the first render, so it never closes by itself. */
+  private _startOpen?: boolean;
   private _timer?: ReturnType<typeof setTimeout>;
 
   disconnectedCallback() {
@@ -460,28 +535,43 @@ export class LeapmotorMateCardEditor extends LitElement {
         .computeLabel=${(s: { name: string }) => t(hass, `editor.${s.name}`)}
         .computeHelper=${(s: { name: string }) =>
           HELP.includes(s.name) ? t(hass, `editor.help.${s.name}`) : undefined}
-        @value-changed=${this._formChanged}
+        @value-changed=${(e: CustomEvent<{ value: FormData }>) => this._formChanged(e)}
       ></ha-form>`;
+    const info = summaries(config, hass, res.ok ? carName(hass, res.entities, config) : undefined);
+    // A card that still has to be set up opens on the car; otherwise the overview comes first.
+    this._startOpen ??= !res.ok || !config.vehicle_model;
     const panel = (key: string, body: unknown, expanded = false) =>
       html`<ha-expansion-panel
         outlined
         data-section=${key}
         .header=${t(hass, `editor.section.${key}`)}
+        .secondary=${info[key]}
         .expanded=${expanded}
       >
+        <ha-icon slot="leading-icon" icon=${SECTION_ICON[key]}></ha-icon>
         <div class="body">${body}</div>
       </ha-expansion-panel>`;
     return html`
-      ${panel('general', form('general'), true)} ${panel('appearance', form('appearance'))}
+      ${panel('general', form('general'), this._startOpen)}
+      ${panel(
+        'appearance',
+        html`<lmc-style-picker
+            .hass=${hass}
+            .value=${config.style ?? DEFAULT_STYLE}
+            @lmc-change=${(e: CustomEvent<StyleName>) => this._patch({ style: e.detail })}
+          ></lmc-style-picker>
+          ${form('appearance')}`,
+      )}
       ${panel(
         'content',
         html`<p class="help">${t(hass, 'editor.content_help')}</p>
           <lmc-blocks-editor
             .hass=${hass}
             .blocks=${configBlocks(config.blocks)}
+            .settings=${(p: Panel) =>
+              p === 'history' && sch.history.length ? form('history') : nothing}
             @lmc-change=${(e: CustomEvent<BlockName[]>) => this._patch({ blocks: e.detail })}
-          ></lmc-blocks-editor>
-          ${form('content')}`,
+          ></lmc-blocks-editor>`,
       )}
       ${panel(
         'quick_actions',
@@ -514,7 +604,7 @@ export class LeapmotorMateCardEditor extends LitElement {
           ></lmc-presets-editor>
           ${this._sync(hass, presetsOf(hass, config))}`,
       )}
-      ${panel('advanced', form('advanced'))}
+      ${panel('regional', form('regional'))}
     `;
   }
 
@@ -522,6 +612,9 @@ export class LeapmotorMateCardEditor extends LitElement {
     ha-expansion-panel {
       display: block;
       margin-bottom: 8px;
+    }
+    ha-expansion-panel > ha-icon {
+      color: var(--secondary-text-color);
     }
     .body {
       display: grid;

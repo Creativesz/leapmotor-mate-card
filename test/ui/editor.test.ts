@@ -11,7 +11,10 @@ type Editor = HTMLElement & {
   setConfig(c: LmcConfig): void;
   updateComplete: Promise<boolean>;
 };
-type Form = HTMLElement & { data: Record<string, unknown>; schema: { name: string }[] };
+type Field = { name: string; schema?: Field[] };
+type Form = HTMLElement & { data: Record<string, unknown>; schema: Field[] };
+/** The fields of a schema, without the grids around them. */
+const flat = (fields: Field[]): Field[] => fields.flatMap((f) => (f.schema ? flat(f.schema) : [f]));
 
 async function mount(config: LmcConfig, hass = fakeHass()) {
   const el = document.createElement('leapmotor-mate-card-editor') as Editor;
@@ -28,10 +31,10 @@ async function mount(config: LmcConfig, hass = fakeHass()) {
   return { el, events, last: () => events[events.length - 1] };
 }
 
-// The editor has one ha-form per section, all on the same data; this joins their schemas.
+// The editor has a ha-form per section, all on the same data; this joins their fields.
 const form = (el: Editor): Form => {
   const all = [...el.shadowRoot!.querySelectorAll('ha-form')] as Form[];
-  return Object.assign(all[0], { schema: all.flatMap((f) => f.schema) });
+  return Object.assign(all[0], { schema: flat(all.flatMap((f) => f.schema)) });
 };
 async function formChange(el: Editor, patch: Record<string, unknown>) {
   const f = el.shadowRoot!.querySelector('ha-form') as Form;
@@ -59,19 +62,33 @@ describe('leapmotor-mate-card-editor', () => {
     expect(Card.getConfigElement().tagName.toLowerCase()).toBe('leapmotor-mate-card-editor');
   });
 
-  it('changing the style fires config-changed with style neon and keeps other keys', async () => {
+  const picker = async (el: Editor) => {
+    const p = el.shadowRoot!.querySelector('lmc-style-picker') as Editor;
+    await p.updateComplete;
+    return p.shadowRoot!;
+  };
+
+  it('choosing a style fires config-changed with it and keeps other keys', async () => {
     const { el, last } = await mount({ ...base, name: 'Mine', trips_count: 3 });
-    await formChange(el, { style: 'neon' });
+    (await picker(el)).querySelector<HTMLInputElement>('[data-style="neon"] input')!.click();
     expect(last()).toEqual({ ...base, name: 'Mine', trips_count: 3, style: 'neon' });
   });
 
-  it('shows mate for a config without a style, and offers it first', async () => {
+  it('lists every style with its own line, mate first and chosen by default', async () => {
     const { el, events } = await mount(base);
-    expect(form(el).data.style).toBe('mate');
-    const style = form(el).schema.find((x) => x.name === 'style') as unknown as {
-      selector: { select: { options: { value: string }[] } };
-    };
-    expect(style.selector.select.options[0].value).toBe('mate');
+    const root = await picker(el);
+    const options = [...root.querySelectorAll<HTMLElement>('.option')];
+    expect(options.map((o) => o.dataset.style)).toEqual([
+      'mate',
+      'clean',
+      'neon',
+      'app',
+      'ocean-drive',
+    ]);
+    expect(options[1].querySelector('.desc')!.textContent).toBe(
+      'Follows your Home Assistant theme',
+    );
+    expect(options[0].querySelector('input')!.checked).toBe(true);
     await formChange(el, { name: 'Car' });
     expect(events[0].style).toBeUndefined();
   });
@@ -216,7 +233,7 @@ describe('leapmotor-mate-card-editor', () => {
     };
     const snapshot = structuredClone(cfg);
     const { el, events } = await mount(cfg);
-    await formChange(el, { color_accent: [1, 2, 3], style: 'app' });
+    await formChange(el, { color_accent: [1, 2, 3], animations: true });
     move((await groups(el)).sortable, 1, 0);
     (await rows(el, 'lmc-presets-editor')).root.querySelector<HTMLElement>('.add-step')!.click();
     expect(events).toHaveLength(3);
@@ -570,8 +587,7 @@ describe('leapmotor-mate-card-editor', () => {
 
   type Sel = { name: string; selector: { select: { options: { value: string }[] } } };
   const options = (f: Form, name: string) =>
-    (f.schema as unknown as (Sel & { schema?: Sel[] })[])
-      .flatMap((x) => x.schema ?? [x])
+    (f.schema as unknown as Sel[])
       .find((x) => x.name === name)!
       .selector.select.options.map((o) => o.value);
   const addable = (root: ParentNode) =>
@@ -640,6 +656,65 @@ describe('leapmotor-mate-card-editor', () => {
     expect(JSON.stringify(form(el).schema)).toContain('color_background');
     await formChange(el, { colors_custom: false });
     expect(last()).not.toHaveProperty('colors');
+  });
+
+  const section = (el: Editor, key: string) =>
+    el.shadowRoot!.querySelector(`[data-section="${key}"]`) as HTMLElement & {
+      secondary?: string;
+      expanded?: boolean;
+    };
+
+  it('each closed section says what is set', async () => {
+    const { el } = await mount({
+      ...base,
+      name: 'B05',
+      vehicle_model: 'b05-67',
+      car_color: 'lightning-yellow',
+      blocks: ['header', 'trips'],
+      units: 'metric',
+    });
+    expect(section(el, 'general').secondary).toBe('B05 · B05 Life ProMax · Lightning Yellow');
+    expect(section(el, 'appearance').secondary).toBe('Mate');
+    expect(section(el, 'content').secondary).toBe('Battery and status, History');
+    expect(section(el, 'regional').secondary).toBe('English · Metric (km, °C, bar)');
+    expect(section(el, 'general').expanded).toBe(false);
+  });
+
+  it('opens on the car until a model is chosen', async () => {
+    const { el } = await mount(base);
+    expect(section(el, 'general').expanded).toBe(true);
+    await formChange(el, { model_family: 'b05' });
+    expect(section(el, 'general').expanded).toBe(true);
+  });
+
+  it('a panel shows its blocks only when opened', async () => {
+    const { el } = await mount(base);
+    const { root } = await groups(el);
+    const group = () => root.querySelector('[data-panel="battery"]')!;
+    const inside = () => group().querySelector('.inside') as HTMLElement;
+    expect(inside().hidden).toBe(true);
+    expect(group().querySelector('.summary')!.textContent).toBe('Battery and range, Status list');
+    group().querySelector<HTMLElement>('.toggle')!.click();
+    await groups(el);
+    expect(inside().hidden).toBe(false);
+    // The map is a single block, so its panel has only the switch.
+    expect(root.querySelector('[data-panel="location"] .toggle')).toBeNull();
+  });
+
+  it('asks for the number of trips and charges only for lists that are on', async () => {
+    const names = async (blocks: LmcConfig['blocks']) => {
+      const { el } = await mount({ ...base, blocks });
+      const { root } = await groups(el);
+      const f = root.querySelector('[data-panel="history"] ha-form') as Form | null;
+      return f ? flat(f.schema).map((x) => x.name) : [];
+    };
+    expect(await names(['trips'])).toEqual(['trips_count', 'history_days']);
+    expect(await names(['charges', 'trips'])).toEqual([
+      'trips_count',
+      'charges_count',
+      'history_days',
+    ]);
+    expect(await names(['header', 'v2l'])).toEqual([]);
   });
 
   it('number fields show the defaults without writing them', async () => {

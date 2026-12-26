@@ -139,14 +139,14 @@ Everything can be set in the visual editor, without YAML.
   <img src="docs/images/editor.webp" alt="The editor: choosing what to show, the steps of a preset, and an overview of what happens when" width="100%">
 </p>
 
-| In the editor       | What you set                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Vehicle**         | The car, its name, the language, the units, how dates and times are written, and the model with its battery (used for the range at 100 %) |
-| **Appearance**      | The style, the car picture, the paint colour, **Own colours** and **Animations**                                                          |
-| **What to show**    | Which parts you see and in what order. Drag them, or switch them off. Also how many trips, charges and days of history                    |
-| **Quick actions**   | The buttons under the car and their order                                                                                                 |
-| **Climate presets** | The presets, their steps and their schedule                                                                                               |
-| **Advanced**        | The tyre pressures that count as normal                                                                                                   |
+| In the editor          | What you set                                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Vehicle**            | The car, its name, the model with its battery (used for the range at 100 %), the car picture, the paint colour and the tyre pressures that count as normal |
+| **Appearance**         | The style, **Own colours** and **Animations**                                                                                                              |
+| **What to show**       | Which parts you see and in what order. Open a panel to choose its parts. Under **History** also how many trips, charges and days of history                |
+| **Quick actions**      | The buttons under the car and their order                                                                                                                  |
+| **Climate presets**    | The presets, their steps and their schedule                                                                                                                |
+| **Language and units** | The language, the units and how dates and times are written                                                                                                |
 
 <details>
 <summary><b>What each part of the card does</b></summary>
@@ -159,8 +159,8 @@ Everything can be set in the visual editor, without YAML.
   temperature also switches the climate on.
 - **Heating.** Sliders for the driver seat, passenger seat and steering wheel. A seat goes on at level 3 and the wheel at
   level 2. After a change the sliders wait until the car answers.
-- **Charge limit.** A slider from 50 to 100 %. It is sent when you let go. The car confirms after a minute or so, and the
-  slider shows the value you asked for until then.
+- **Charge limit.** A slider from 50 to 100 %. When you let go, the card asks whether to send the new limit. The car confirms
+  after a minute or so, and the slider shows the value you asked for until then.
 - **Charging window.** Set the start and end time and switch scheduled charging on or off. The days and the charge limit
   the car already has are kept. Mate only reports the plan after it has been set here or by an automation, so a window
   you set in the car or in Mate does not show.
