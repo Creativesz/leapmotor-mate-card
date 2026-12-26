@@ -39,8 +39,8 @@ jobs:
             exit 1
           fi
           # The release notes are this version's section of CHANGELOG.md; HA shows them with the update.
-          awk -v v="## $tag" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
+          awk -v v="## $tag" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
             echo "::error::CHANGELOG.md has no notes for $tag."
             exit 1
           fi
@@ -57,8 +57,8 @@ jobs:
           file=dist/leapmotor-mate-card.js
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$file" --clobber
-            gh release edit "$TAG" --notes-file notes.md --draft=false
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --draft=false
           else
             # Given a file, gh makes a draft, uploads, and only then publishes.
-            gh release create "$TAG" "$file" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+            gh release create "$TAG" "$file" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           fi
