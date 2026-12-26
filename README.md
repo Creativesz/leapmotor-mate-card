@@ -88,7 +88,7 @@ Edit a dashboard, choose **Add card** and pick **Leapmotor Mate Card**. Everythi
 the visual editor:
 
 - **General**: the car, a name, the units, how dates and times are written, and the model with its version and battery, such as **B05 — Design ProMax — 67.1 kWh** (used for the range at 100 %).
-- **Appearance**: the style (Mate, Clean, Neon, App or Biscayne Ocean Drive; all with the same rounded corners), the car picture, the paint colour, **Own colours** (accent, background, panels and text) and **Animations**.
+- **Appearance**: the style (Mate, Clean, Neon, App or Biscayne Ocean Drive). **Clean** takes over your Home Assistant theme: its colours, corners, borders, shadows and see-through or frosted cards, the car picture, the paint colour, **Own colours** (accent, background, panels and text) and **Animations**.
 - **What to show**: switch parts on or off and drag them in the order you want. On a wide
   dashboard the parts sit side by side, on a narrow one they stack.
 - **Active now**: one row of chips with only what is switched on at this moment: the climate with its target temperature and fan level, heated or ventilated seats (with their level), heated steering wheel and heated mirrors. A tap on a chip switches that one off. When nothing is on it says so.

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The Clean style now really looks like your theme.** Each part is drawn as one of the theme's own
+  cards, with its background, frosted glass, corners, border and shadow, without a second panel
+  around it. This also goes for the mini card. An own background or panel colour still works. The extra
+  shadow under the car is gone here too, because the pictures have their own.
+- **Biscayne Ocean Drive is calmer**, like the full Biscayne theme: smaller corners, softer colours, a
+  quieter sky and sun, and panels that let a little more of the sky through.
+
 ## v0.14.0
 
 - **New style: Biscayne Ocean Drive.** Glass panels over a Miami sky, with the sun behind the car:

@@ -12,8 +12,25 @@ const cleanPalette: Palette = {
   '--lmc-ok': 'var(--success-color, #43a047)',
   '--lmc-warning': 'var(--warning-color, #ffa600)',
   '--lmc-alert': 'var(--error-color, #db4437)',
-  '--lmc-radius': '20px',
+  '--lmc-radius': 'var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px))',
   '--lmc-glow': 'none',
+  // Each panel is drawn as one of the theme's own cards (its glass, border, corners and shadow), so
+  // the card around them stays invisible. A `--lmc-bg` or `--lmc-surface` of the user still wins.
+  '--lmc-frame-fill': 'var(--lmc-bg, transparent)',
+  '--lmc-frame-pad': '0px',
+  '--lmc-frame-border': '0px',
+  '--lmc-frame-filter': 'none',
+  '--lmc-frame-overflow': 'visible',
+  '--lmc-panel-fill-all':
+    'var(--lmc-surface, var(--ha-card-background, var(--card-background-color, #fff)))',
+  '--lmc-panel-filter': 'var(--ha-card-backdrop-filter, none)',
+  '--lmc-panel-edge': 'var(--ha-card-box-shadow, none)',
+  '--lmc-panel-border':
+    'var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color, #e0e0e0))',
+  '--lmc-panel-radius': 'var(--lmc-c-radius)',
+  '--lmc-mini-shadow': 'var(--ha-card-box-shadow, none)',
+  // Most car pictures bring their own shadow.
+  '--lmc-car-shadow': 'none',
 };
 
 // Navy dashboard look; the same in light and dark mode (it is a deliberate dark card).
@@ -101,7 +118,7 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
   // Home Assistant theme, but does not need it.
   'ocean-drive': {
     light: {
-      '--lmc-accent': '#b5126a',
+      '--lmc-accent': '#b0206b',
       '--lmc-bg': '#fdeee9',
       '--lmc-surface': '#ffffff',
       '--lmc-text': '#17304a',
@@ -109,35 +126,35 @@ export const STYLES: Record<StyleName, { light: Palette; dark: Palette }> = {
       '--lmc-ok': '#006d79',
       '--lmc-warning': '#8f4700',
       '--lmc-alert': '#b81f3a',
-      '--lmc-radius': '20px',
-      '--lmc-glow': '0 10px 30px rgba(28, 74, 107, 0.16)',
+      '--lmc-radius': '14px',
+      '--lmc-glow': '0 10px 28px -14px rgba(58, 90, 122, 0.28)',
       '--lmc-sky':
-        'linear-gradient(170deg, #86d9e6, #c9e9e6 24%, #fbdcd3 50%, #ffbfae 72%, #9be3df)',
-      '--lmc-panel-fill': '68%',
+        'linear-gradient(170deg, #b8e2e7, #dfebe7 24%, #fce4dc 50%, #fed3c7 72%, #c4e8e3)',
+      '--lmc-panel-fill': '62%',
       '--lmc-mini-fill': '45%',
       '--lmc-panel-edge':
-        'inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.45)',
+        'inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.35)',
       '--lmc-car-scene': OCEAN_DAY,
       // The car stands in the scene, and most pictures bring their own shadow.
       '--lmc-car-shadow': 'none',
     },
     dark: {
-      '--lmc-accent': '#ff8fc0',
+      '--lmc-accent': '#f78fbb',
       '--lmc-bg': '#0c2136',
       '--lmc-surface': '#143450',
-      '--lmc-text': '#ffffff',
+      '--lmc-text': '#eff6f9',
       '--lmc-text-muted': '#b5d6e4',
-      '--lmc-ok': '#2fe0cb',
-      '--lmc-warning': '#ffd166',
-      '--lmc-alert': '#ff9aa5',
-      '--lmc-radius': '20px',
-      '--lmc-glow': '0 12px 32px rgba(4, 12, 28, 0.45)',
+      '--lmc-ok': '#6fdccb',
+      '--lmc-warning': '#f3c583',
+      '--lmc-alert': '#f59aa4',
+      '--lmc-radius': '14px',
+      '--lmc-glow': '0 10px 28px -14px rgba(2, 12, 22, 0.55)',
       '--lmc-sky':
-        'linear-gradient(170deg, #1f1f4e, #54295f 28%, #853b5c 52%, #17536c 80%, #0c3450)',
-      '--lmc-panel-fill': '72%',
+        'linear-gradient(170deg, #162043, #34254d 28%, #4f2f4b 52%, #123d54 80%, #0c2b44)',
+      '--lmc-panel-fill': '62%',
       '--lmc-mini-fill': '45%',
       '--lmc-panel-edge':
-        'inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 24px rgba(155, 231, 245, 0.06)',
+        'inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(155, 231, 245, 0.05)',
       '--lmc-car-scene': OCEAN_NIGHT,
       // The car stands in the scene, and most pictures bring their own shadow.
       '--lmc-car-shadow': 'none',
@@ -171,6 +188,10 @@ export function styleVars(config: LmcConfig, dark: boolean): Record<string, stri
     else vars[name] = String(value);
   }
   // An own background replaces the painted sky as well.
-  if (config.colors?.background) vars['--lmc-sky'] = 'none';
+  if (config.colors?.background) {
+    vars['--lmc-sky'] = 'none';
+    // The background is visible now, so it needs its margin around the panels.
+    delete vars['--lmc-frame-pad-default'];
+  }
   return vars;
 }

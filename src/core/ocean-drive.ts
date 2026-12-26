@@ -56,7 +56,7 @@ function picture(s: Scene): string {
     `<stop offset=".5" stop-color="${s.sun[1]}"/><stop offset="1" stop-color="${s.sun[2]}"/></linearGradient>` +
     `<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${s.sea[0]}"/>` +
     `<stop offset="1" stop-color="${s.sea[1]}" stop-opacity="0"/></linearGradient>` +
-    `<radialGradient id="h"><stop offset=".45" stop-color="${s.sun[1]}" stop-opacity=".42"/>` +
+    `<radialGradient id="h"><stop offset=".45" stop-color="${s.sun[1]}" stop-opacity=".26"/>` +
     `<stop offset="1" stop-color="${s.sun[2]}" stop-opacity="0"/></radialGradient>` +
     `<clipPath id="c"><path d="M0 0h500v${HORIZON}H0z"/></clipPath></defs>` +
     `<g clip-path="url(#c)"><ellipse cx="250" cy="104" rx="215" ry="104" fill="url(#h)"/>` +
@@ -70,18 +70,18 @@ function picture(s: Scene): string {
 
 export const OCEAN_NIGHT = picture({
   sun: ['#ffd166', '#ff8a5c', '#ff4f9a'],
-  sunOpacity: 0.9,
+  sunOpacity: 0.62,
   city: '#2b1747',
   sea: ['#17607a', '#0c3450'],
-  glitter: 'rgba(255, 178, 160, 0.6)',
-  palm: '#071626',
+  glitter: 'rgba(255, 178, 160, 0.38)',
+  palm: '#0a1b2d',
 });
 
 export const OCEAN_DAY = picture({
   sun: ['#fff0b8', '#ffc59a', '#ff9a80'],
-  sunOpacity: 1,
-  city: 'rgba(214, 120, 136, 0.5)',
+  sunOpacity: 0.75,
+  city: 'rgba(214, 120, 136, 0.34)',
   sea: ['#6fd3d6', '#c8efe9'],
   glitter: 'rgba(255, 255, 255, 0.9)',
-  palm: 'rgba(11, 107, 120, 0.6)',
+  palm: 'rgba(11, 107, 120, 0.42)',
 });
