@@ -9,6 +9,8 @@
 - **What to show** starts with four closed panels. Open one to choose its parts; the number of trips
   and charges and the days of history are inside **History**.
 - **The card asks before it changes the charge limit**, so a slider moved by accident sends nothing.
+- **Better translations** in Czech, German, Spanish, French, Croatian, Italian, Polish and Portuguese:
+  consistent words for presets and the sunshade, clearer Polish lock states and shorter labels.
 - **Fixed: a preset asking for more or less than the car accepts stopped halfway.** Home Assistant
   refused the value, so the ready-made **Hot car** preset (16 °C, while Mate starts at 18) could
   leave the windows open. Temperature and fan speed now stay within the car's limits, and Hot car
