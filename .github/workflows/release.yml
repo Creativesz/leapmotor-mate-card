@@ -1,8 +1,15 @@
 name: Release
 
+# Actions → Release → Run workflow releases the version in package.json. The release only becomes
+# visible once the card file is attached, so an update or a HACS check never finds it half finished.
 on:
+  workflow_dispatch:
+  # Also for a tag that is pushed, or made on GitHub's releases page. In that last case the release
+  # is there before its file.
   push:
     tags: ['v*']
+
+concurrency: release
 
 permissions:
   contents: write
@@ -16,14 +23,42 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      - name: Check the version
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $tag."
+              exit 1
+            fi
+          elif [ "$GITHUB_REF_NAME" != main ]; then
+            echo "::error::Release from main, not from $GITHUB_REF_NAME."
+            exit 1
+          elif [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "::error::$tag is already released. Raise the version in package.json first."
+            exit 1
+          fi
+          # The release notes are this version's section of CHANGELOG.md; HA shows them with the update.
+          awk -v v="## $tag" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no notes for $tag."
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # The release notes are this version's section of CHANGELOG.md; HA shows them with the update.
-      - run: awk -v v="## ${GITHUB_REF_NAME}" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md && test -s notes.md
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: dist/leapmotor-mate-card.js
-          body_path: notes.md
+      - name: Release with the card file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=dist/leapmotor-mate-card.js
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$file" --clobber
+            gh release edit "$TAG" --notes-file notes.md --draft=false
+          else
+            # Given a file, gh makes a draft, uploads, and only then publishes.
+            gh release create "$TAG" "$file" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
+          fi
