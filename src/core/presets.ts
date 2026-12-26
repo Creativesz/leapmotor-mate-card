@@ -34,7 +34,7 @@ const DEFAULTS: (Omit<Preset, 'name'> & { key: string })[] = [
     confirm: true,
     steps: [
       { type: 'windows', open: true, minutes: 2 },
-      { type: 'target_temp', value: 16 },
+      { type: 'target_temp', value: 18 },
       { type: 'fan_level', value: 7 },
       { type: 'ac_mode', mode: 'quick_cool' },
     ],

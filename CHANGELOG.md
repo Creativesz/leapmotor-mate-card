@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: a preset asking for more or less than the car accepts stopped halfway.** Home Assistant
+  refused the value, so the ready-made **Hot car** preset (16 °C, while Mate starts at 18) could
+  leave the windows open. Temperature and fan speed now stay within the car's limits, and Hot car
+  asks for 18 °C.
+- **Fixed:** the temperature slider offered values Mate does not accept when the car reported one.
+- **Fixed:** switching the climate off counted as done when the car's state dropped out.
+- **Fixed:** switching the charging window off with only one time filled in ended in "did not
+  confirm".
+
 ## v0.15.1
 
 - **New README**, on GitHub and in the Marketplace: pictures of every style, the editor and the card on a
