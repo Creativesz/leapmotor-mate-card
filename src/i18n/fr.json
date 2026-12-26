@@ -37,6 +37,7 @@
   "confirm.open_trunk": "Ouvrir le coffre ?",
   "confirm.open_windows": "Ouvrir les vitres ?",
   "confirm.unlock_charge_cable": "Déverrouiller le câble de charge ?",
+  "confirm.charge_limit": "Changer la limite de charge de {from} à {to} ?",
   "step.target_temp": "Température {value}",
   "step.fan_level": "Ventilation niveau {value}",
   "step.recirculation": "Recyclage de l'air {state}",

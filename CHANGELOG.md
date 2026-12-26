@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The card asks before it changes the charge limit**, so a slider moved by accident sends nothing.
+
 ## v0.15.1
 
 - **New README**, on GitHub and in the Marketplace: pictures of every style, the editor and the card on a

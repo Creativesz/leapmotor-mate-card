@@ -37,6 +37,7 @@
   "confirm.open_trunk": "¿Abrir el maletero?",
   "confirm.open_windows": "¿Abrir las ventanillas?",
   "confirm.unlock_charge_cable": "¿Desbloquear el cable de carga?",
+  "confirm.charge_limit": "¿Cambiar el límite de carga de {from} a {to}?",
   "step.target_temp": "Temperatura {value}",
   "step.fan_level": "Ventilador nivel {value}",
   "step.recirculation": "Recirculación {state}",

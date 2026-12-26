@@ -37,6 +37,7 @@
   "confirm.open_trunk": "Open the trunk?",
   "confirm.open_windows": "Open the windows?",
   "confirm.unlock_charge_cable": "Unlock the charge cable?",
+  "confirm.charge_limit": "Change the charge limit from {from} to {to}?",
   "step.target_temp": "Temperature {value}",
   "step.fan_level": "Fan level {value}",
   "step.recirculation": "Recirculation {state}",

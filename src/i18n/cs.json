@@ -37,6 +37,7 @@
   "confirm.open_trunk": "Otevřít kufr?",
   "confirm.open_windows": "Otevřít okna?",
   "confirm.unlock_charge_cable": "Odemknout nabíjecí kabel?",
+  "confirm.charge_limit": "Změnit limit nabíjení z {from} na {to}?",
   "step.target_temp": "Teplota {value}",
   "step.fan_level": "Ventilátor stupeň {value}",
   "step.recirculation": "Recirkulace {state}",
