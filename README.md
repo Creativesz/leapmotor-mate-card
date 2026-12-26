@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open Leapmotor Mate Card in the Marketplace of your Home Assistant"></a>
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Joeyschrama&repository=leapmotor-mate-card&category=plugin"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open Leapmotor Mate Card in the Marketplace of your Home Assistant"></a>
 </p>
 
 <!-- ha-marketplace:exclude-end -->
@@ -74,7 +74,7 @@ On a wide dashboard the parts sit side by side, on a phone they stack. The last 
 
 ## Install
 
-[![Open Leapmotor Mate Card in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin)
+[![Open Leapmotor Mate Card in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Joeyschrama&repository=leapmotor-mate-card&category=plugin)
 
 1. Use the button above, or open the **Marketplace** in Home Assistant and search for **Leapmotor Mate Card**.
 2. Choose **Download**.
