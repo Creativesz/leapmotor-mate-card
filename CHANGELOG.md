@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A clearer card editor.** Every section has an icon and a line that says what is set now, so you
+  only open what you want to change. Everything about the car is under **Vehicle**, including its
+  picture, paint colour and tyre pressures. Language, units and dates are under **Language and units**.
+- **The styles are listed below each other**, each with a small colour sample and its own line.
+- **What to show** starts with four closed panels. Open one to choose its parts; the number of trips
+  and charges and the days of history are inside **History**.
 - **The card asks before it changes the charge limit**, so a slider moved by accident sends nothing.
 - **Fixed: a preset asking for more or less than the car accepts stopped halfway.** Home Assistant
   refused the value, so the ready-made **Hot car** preset (16 °C, while Mate starts at 18) could
