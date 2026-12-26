@@ -5,13 +5,13 @@
 <!-- ha-marketplace:exclude-start -->
 
 <p align="center">
-  <a href="https://github.com/Creativesz/leapmotor-mate-card/releases/latest"><img src="https://img.shields.io/github/v/release/Creativesz/leapmotor-mate-card?style=for-the-badge&label=release&labelColor=111a2b&color=16a34a" alt="Latest release"></a>
+  <a href="https://github.com/Joeyschrama/leapmotor-mate-card/releases/latest"><img src="https://img.shields.io/github/v/release/Joeyschrama/leapmotor-mate-card?style=for-the-badge&label=release&labelColor=111a2b&color=16a34a" alt="Latest release"></a>
   <a href="https://www.home-assistant.io"><img src="https://img.shields.io/badge/Home_Assistant-2026.8+-0f766e?style=for-the-badge&labelColor=111a2b" alt="Home Assistant 2026.8 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2563eb?style=for-the-badge&labelColor=111a2b" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open Leapmotor Mate Card in the Marketplace of your Home Assistant"></a>
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=Joeyschrama&repository=leapmotor-mate-card&category=plugin"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open Leapmotor Mate Card in the Marketplace of your Home Assistant"></a>
 </p>
 
 <!-- ha-marketplace:exclude-end -->
@@ -74,7 +74,7 @@ On a wide dashboard the parts sit side by side, on a phone they stack. The last 
 
 ## Install
 
-[![Open Leapmotor Mate Card in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Creativesz&repository=leapmotor-mate-card&category=plugin)
+[![Open Leapmotor Mate Card in the Marketplace of your Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Joeyschrama&repository=leapmotor-mate-card&category=plugin)
 
 1. Use the button above, or open the **Marketplace** in Home Assistant and search for **Leapmotor Mate Card**.
 2. Choose **Download**.
@@ -85,7 +85,7 @@ Home Assistant shows an update when a new version is released.
 <details>
 <summary><b>Install by hand, without the Marketplace</b></summary>
 
-1. Download `leapmotor-mate-card.js` from the [latest release](https://github.com/Creativesz/leapmotor-mate-card/releases/latest), under **Assets**.
+1. Download `leapmotor-mate-card.js` from the [latest release](https://github.com/Joeyschrama/leapmotor-mate-card/releases/latest), under **Assets**.
 2. Copy it to the `www` folder of your Home Assistant configuration, so it ends up as
    `/config/www/leapmotor-mate-card.js`. With the **File editor** or **Samba share** add-on, or over SSH, that is the
    folder next to `configuration.yaml`. If `www` does not exist, create it and restart Home Assistant once.
@@ -405,7 +405,7 @@ The card follows the language of your Home Assistant profile. To choose another,
 
 ## Questions and ideas
 
-Something looks wrong, or your car is missing something? [Open an issue](https://github.com/Creativesz/leapmotor-mate-card/issues) with
+Something looks wrong, or your car is missing something? [Open an issue](https://github.com/Joeyschrama/leapmotor-mate-card/issues) with
 your model and a screenshot.
 
 If the card earned a place on your dashboard, a star helps other owners find it.
