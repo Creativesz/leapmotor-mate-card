@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The card asks before it changes the charge limit**, so a slider moved by accident sends nothing.
 - **Fixed: a preset asking for more or less than the car accepts stopped halfway.** Home Assistant
   refused the value, so the ready-made **Hot car** preset (16 °C, while Mate starts at 18) could
   leave the windows open. Temperature and fan speed now stay within the car's limits, and Hot car

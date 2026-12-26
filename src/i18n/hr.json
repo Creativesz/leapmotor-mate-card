@@ -37,6 +37,7 @@
   "confirm.open_trunk": "Otvoriti prtljažnik?",
   "confirm.open_windows": "Otvoriti prozore?",
   "confirm.unlock_charge_cable": "Otključati kabel za punjenje?",
+  "confirm.charge_limit": "Promijeniti granicu punjenja s {from} na {to}?",
   "step.target_temp": "Temperatura {value}",
   "step.fan_level": "Ventilator razina {value}",
   "step.recirculation": "Recirkulacija {state}",

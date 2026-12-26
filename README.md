@@ -159,8 +159,8 @@ Everything can be set in the visual editor, without YAML.
   temperature also switches the climate on.
 - **Heating.** Sliders for the driver seat, passenger seat and steering wheel. A seat goes on at level 3 and the wheel at
   level 2. After a change the sliders wait until the car answers.
-- **Charge limit.** A slider from 50 to 100 %. It is sent when you let go. The car confirms after a minute or so, and the
-  slider shows the value you asked for until then.
+- **Charge limit.** A slider from 50 to 100 %. When you let go, the card asks whether to send the new limit. The car confirms
+  after a minute or so, and the slider shows the value you asked for until then.
 - **Charging window.** Set the start and end time and switch scheduled charging on or off. The days and the charge limit
   the car already has are kept. Mate only reports the plan after it has been set here or by an automation, so a window
   you set in the car or in Mate does not show.

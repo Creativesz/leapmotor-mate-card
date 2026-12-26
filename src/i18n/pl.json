@@ -37,6 +37,7 @@
   "confirm.open_trunk": "Otworzyć bagażnik?",
   "confirm.open_windows": "Otworzyć szyby?",
   "confirm.unlock_charge_cable": "Odblokować kabel ładowania?",
+  "confirm.charge_limit": "Zmienić limit ładowania z {from} na {to}?",
   "step.target_temp": "Temperatura {value}",
   "step.fan_level": "Nawiew poziom {value}",
   "step.recirculation": "Recyrkulacja {state}",
