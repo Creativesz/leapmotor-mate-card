@@ -2,6 +2,8 @@ name: Validate
 
 on:
   push:
+    # Not on tags: a release has no card file yet when its tag is pushed.
+    branches: [main]
   pull_request:
   schedule:
     - cron: '0 0 * * *'
