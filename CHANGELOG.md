@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.15.1
+
+- **New README**, on GitHub and in the Marketplace: pictures of every style, the editor and the card on a
+  phone, and a clearer order. The card itself did not change.
+
 ## v0.15.0
 
 - **The Clean style now really looks like your theme.** Each part is drawn as one of the theme's own
