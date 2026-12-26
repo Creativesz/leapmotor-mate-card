@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Better translations** in Czech, German, Spanish, French, Croatian, Italian, Polish and Portuguese:
+  consistent words for presets and the sunshade, clearer Polish lock states and shorter labels.
+
 ## v0.15.1
 
 - **New README**, on GitHub and in the Marketplace: pictures of every style, the editor and the card on a

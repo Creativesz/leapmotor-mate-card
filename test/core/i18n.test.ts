@@ -59,7 +59,7 @@ describe('t', () => {
     (l) => {
       const strings = LANGUAGES[l].strings;
       expect(Object.keys(strings).sort()).toEqual(Object.keys(en).sort());
-      const vars = (s: string) => (s.match(/{w+}/g) ?? []).sort();
+      const vars = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
       for (const [k, v] of Object.entries(en as Record<string, string>)) {
         expect(vars(strings[k]), `${l} ${k}`).toEqual(vars(v));
         expect(strings[k].trim(), `${l} ${k}`).not.toBe('');
