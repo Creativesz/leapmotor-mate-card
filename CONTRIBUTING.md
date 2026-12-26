@@ -4,7 +4,7 @@ Bug reports, ideas, translations and pull requests are welcome.
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/Creativesz/leapmotor-mate-card/issues/new/choose) and fill in the
+Open an [issue](https://github.com/Joeyschrama/leapmotor-mate-card/issues/new/choose) and fill in the
 form. The card version, your Home Assistant version and a screenshot help the most. Remove your
 car's VIN and location from anything you post.
 
