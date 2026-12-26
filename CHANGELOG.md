@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.15.0
 
 - **The Clean style now really looks like your theme.** Each part is drawn as one of the theme's own
   cards, with its background, frosted glass, corners, border and shadow, without a second panel
