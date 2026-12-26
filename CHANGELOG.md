@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A clearer card editor.** Every section has an icon and a line that says what is set now, so you
+  only open what you want to change. Everything about the car is under **Vehicle**, including its
+  picture, paint colour and tyre pressures. Language, units and dates are under **Language and units**.
+- **The styles are listed below each other**, each with a small colour sample and its own line.
+- **What to show** starts with four closed panels. Open one to choose its parts; the number of trips
+  and charges and the days of history are inside **History**.
+
 ## v0.15.1
 
 - **New README**, on GitHub and in the Marketplace: pictures of every style, the editor and the card on a

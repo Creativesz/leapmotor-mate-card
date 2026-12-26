@@ -139,14 +139,14 @@ Everything can be set in the visual editor, without YAML.
   <img src="docs/images/editor.webp" alt="The editor: choosing what to show, the steps of a preset, and an overview of what happens when" width="100%">
 </p>
 
-| In the editor       | What you set                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Vehicle**         | The car, its name, the language, the units, how dates and times are written, and the model with its battery (used for the range at 100 %) |
-| **Appearance**      | The style, the car picture, the paint colour, **Own colours** and **Animations**                                                          |
-| **What to show**    | Which parts you see and in what order. Drag them, or switch them off. Also how many trips, charges and days of history                    |
-| **Quick actions**   | The buttons under the car and their order                                                                                                 |
-| **Climate presets** | The presets, their steps and their schedule                                                                                               |
-| **Advanced**        | The tyre pressures that count as normal                                                                                                   |
+| In the editor          | What you set                                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Vehicle**            | The car, its name, the model with its battery (used for the range at 100 %), the car picture, the paint colour and the tyre pressures that count as normal |
+| **Appearance**         | The style, **Own colours** and **Animations**                                                                                                              |
+| **What to show**       | Which parts you see and in what order. Open a panel to choose its parts. Under **History** also how many trips, charges and days of history                |
+| **Quick actions**      | The buttons under the car and their order                                                                                                                  |
+| **Climate presets**    | The presets, their steps and their schedule                                                                                                                |
+| **Language and units** | The language, the units and how dates and times are written                                                                                                |
 
 <details>
 <summary><b>What each part of the card does</b></summary>
