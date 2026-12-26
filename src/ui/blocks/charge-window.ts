@@ -80,10 +80,12 @@ export class LmcChargeWindow extends LitElement {
   private async _save(w: ChargeWindow) {
     const id = this.ents!.charge_schedule_json!;
     // Without times only on/off changes; Mate keeps the window the car has.
+    const times = !!w.start && !!w.end;
     const value = JSON.stringify(
-      w.start && w.end ? { start: w.start, stop: w.end, active: w.active } : { active: w.active },
+      times ? { start: w.start, stop: w.end, active: w.active } : { active: w.active },
     );
-    this._asked = w;
+    // Wait for what was sent: a single filled-in time never comes back.
+    this._asked = times ? w : { start: '', end: '', active: w.active };
     this._status = '';
     lock();
     clearTimeout(this._timer);
