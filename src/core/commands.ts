@@ -32,12 +32,30 @@ function call(
   return { domain, service, target: { entity_id }, ...(data && { data }) };
 }
 
-export function stepToCall(step: PresetStep, ents: VehicleEntities): ServiceCall | null {
+/** A value for a number entity: Home Assistant refuses one outside the entity's own limits. */
+function setNumber(
+  ents: VehicleEntities,
+  key: 'ac_target_temperature' | 'fan_level',
+  value: number,
+  hass?: HomeAssistant,
+): ServiceCall | null {
+  const a = hass?.states[ents[key] ?? '']?.attributes;
+  if (typeof a?.min === 'number') value = Math.max(value, a.min);
+  if (typeof a?.max === 'number') value = Math.min(value, a.max);
+  return call(ents, key, 'number', 'set_value', { value });
+}
+
+/** `hass` gives the car's limits for numbers; without it the value goes as configured. */
+export function stepToCall(
+  step: PresetStep,
+  ents: VehicleEntities,
+  hass?: HomeAssistant,
+): ServiceCall | null {
   switch (step.type) {
     case 'target_temp':
-      return call(ents, 'ac_target_temperature', 'number', 'set_value', { value: step.value });
+      return setNumber(ents, 'ac_target_temperature', step.value, hass);
     case 'fan_level':
-      return call(ents, 'fan_level', 'number', 'set_value', { value: step.value });
+      return setNumber(ents, 'fan_level', step.value, hass);
     case 'recirculation':
       return call(ents, 'air_recirculation', 'switch', step.on ? 'turn_on' : 'turn_off');
     case 'ac_mode':
@@ -150,7 +168,12 @@ export interface HandOff {
 }
 
 /** The later steps as the helper script gets them: waits (10 min at most each) and actions. */
-export function scriptSteps(later: Later[], ents: VehicleEntities, handOff: HandOff) {
+export function scriptSteps(
+  later: Later[],
+  ents: VehicleEntities,
+  handOff: HandOff,
+  hass?: HomeAssistant,
+) {
   const out: ScriptStep[] = [];
   let t = 0;
   for (const { at, step } of later) {
@@ -158,7 +181,7 @@ export function scriptSteps(later: Later[], ents: VehicleEntities, handOff: Hand
     for (let gap = at - t; gap > 0; gap -= MAX_WAIT_MINUTES)
       out.push({ wait: Math.min(gap, MAX_WAIT_MINUTES) });
     t = at;
-    const c = stepToCall(step, ents)!;
+    const c = stepToCall(step, ents, hass)!;
     const check = confirmOf(step, ents);
     out.push({
       action: `${c.domain}.${c.service}`,
@@ -213,7 +236,7 @@ export async function runSteps(
     if (!now[i]) continue;
     states[i] = 'running';
     onUpdate([...states]);
-    const c = stepToCall(step, ents)!;
+    const c = stepToCall(step, ents, hass)!;
     try {
       await hass.callService(c.domain, c.service, c.data, c.target);
       const check = confirmOf(step, ents);
@@ -233,13 +256,14 @@ export async function runSteps(
         steps.flatMap((step, index) => (now[index] ? [{ at: 0, step, index }] : [])),
         ents,
         handOff,
+        hass,
       ).flatMap((s) => ('check' in s && s.check && !s.check.stop ? [{ ...s, verify: true }] : []))
     : [];
   if (!handOff || (!later.length && !verify.length)) return true;
   try {
     await handOff.run({
       name: handOff.name,
-      steps: [...verify, ...scriptSteps(later, ents, handOff)],
+      steps: [...verify, ...scriptSteps(later, ents, handOff, hass)],
     });
   } catch (e) {
     return fail(later[0]?.index ?? now.indexOf(true), errorText(e));

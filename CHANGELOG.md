@@ -8,6 +8,15 @@
 - **The styles are listed below each other**, each with a small colour sample and its own line.
 - **What to show** starts with four closed panels. Open one to choose its parts; the number of trips
   and charges and the days of history are inside **History**.
+- **The card asks before it changes the charge limit**, so a slider moved by accident sends nothing.
+- **Fixed: a preset asking for more or less than the car accepts stopped halfway.** Home Assistant
+  refused the value, so the ready-made **Hot car** preset (16 °C, while Mate starts at 18) could
+  leave the windows open. Temperature and fan speed now stay within the car's limits, and Hot car
+  asks for 18 °C.
+- **Fixed:** the temperature slider offered values Mate does not accept when the car reported one.
+- **Fixed:** switching the climate off counted as done when the car's state dropped out.
+- **Fixed:** switching the charging window off with only one time filled in ended in "did not
+  confirm".
 
 ## v0.15.1
 

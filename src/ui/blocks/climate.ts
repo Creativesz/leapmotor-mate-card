@@ -44,7 +44,7 @@ export class LmcClimate extends LitElement {
     const done =
       'temp' in a
         ? num(this.hass!, this.ents?.ac_target_temperature) === a.temp
-        : (str(this.hass!, this.ents?.climate) === 'on') === a.on;
+        : str(this.hass!, this.ents?.climate) === (a.on ? 'on' : 'off');
     if (!done) return;
     clearTimeout(this._timer);
     this._asked = null;
@@ -102,8 +102,8 @@ export class LmcClimate extends LitElement {
               <input
                 id="temp"
                 type="range"
-                min=${String(Math.min(Number(a.min) || 18, car))}
-                max=${String(Math.max(Number(a.max) || 32, car))}
+                min=${String(Number(a.min) || 18)}
+                max=${String(Number(a.max) || 32)}
                 step=${String(Number(a.step) || 1)}
                 .value=${String(value)}
                 aria-valuetext=${text}

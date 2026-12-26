@@ -37,6 +37,7 @@
   "confirm.open_trunk": "De kofferbak openen?",
   "confirm.open_windows": "De ramen openen?",
   "confirm.unlock_charge_cable": "De laadkabel ontgrendelen?",
+  "confirm.charge_limit": "De laadlimiet van {from} naar {to} wijzigen?",
   "step.target_temp": "Temperatuur {value}",
   "step.fan_level": "Ventilatorstand {value}",
   "step.recirculation": "Recirculatie {state}",

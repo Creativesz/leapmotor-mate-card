@@ -3,6 +3,7 @@ import '../../src/leapmotor-mate-card';
 import type { HomeAssistant, LmcConfig } from '../../src/types';
 import { resolveVehicle } from '../../src/core/resolve';
 import { lock, resetLock } from '../../src/core/lock';
+import type { ConfirmDetail } from '../../src/ui/confirm-dialog';
 import { fakeHass } from '../fixtures/hass';
 
 const P = 'leapmotor_mate_123456';
@@ -66,6 +67,9 @@ describe('charge limit', () => {
     vi.useFakeTimers();
     const hass = fakeHass();
     const el = await mount('lmc-charge-limit', hass);
+    el.addEventListener('lmc-confirm', (e) =>
+      (e as CustomEvent<ConfirmDetail>).detail.resolve(true),
+    );
     const input = $<HTMLInputElement>(el, 'input');
     input.value = '80';
     input.dispatchEvent(new Event('change'));

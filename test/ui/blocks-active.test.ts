@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '../../src/leapmotor-mate-card';
 import { activeItems } from '../../src/core/active';
 import { resolveVehicle } from '../../src/core/resolve';
+import { resetLock } from '../../src/core/lock';
 import type { HomeAssistant, LmcConfig } from '../../src/types';
+import type { ConfirmDetail } from '../../src/ui/confirm-dialog';
 import { fakeHass } from '../fixtures/hass';
 
 const P = 'leapmotor_mate_123456';
@@ -27,6 +29,7 @@ const ents = (hass: HomeAssistant) => {
 };
 
 afterEach(() => {
+  resetLock();
   document.body.innerHTML = '';
 });
 
@@ -94,22 +97,82 @@ describe('lmc-charge-limit', () => {
   const slider = (el: Block) =>
     el.shadowRoot!.querySelector<HTMLInputElement>('input[type=range]')!;
 
-  it('shows the car limit and sets a new one when released', async () => {
+  const release = (el: Block, value: string) => {
+    slider(el).value = value;
+    slider(el).dispatchEvent(new Event('input'));
+    slider(el).dispatchEvent(new Event('change'));
+  };
+  /** Answers every question with `ok` and keeps the texts. */
+  const answer = (el: Block, ok: boolean) => {
+    const asked: string[] = [];
+    el.addEventListener('lmc-confirm', (e) => {
+      const { text, resolve } = (e as CustomEvent<ConfirmDetail>).detail;
+      asked.push(text);
+      resolve(ok);
+    });
+    return asked;
+  };
+  const settle = async (el: Block) => {
+    await new Promise((r) => setTimeout(r, 0));
+    await el.updateComplete;
+  };
+
+  it('asks before it sends a new limit, and keeps showing it until the car confirms', async () => {
     const hass = fakeHass();
     const el = await mount('lmc-charge-limit', hass);
     expect(slider(el).value).toBe('100');
-    slider(el).value = '80';
-    slider(el).dispatchEvent(new Event('input'));
-    slider(el).dispatchEvent(new Event('change'));
-    await el.updateComplete;
+    const asked = answer(el, true);
+    release(el, '80');
+    expect(hass.callService).not.toHaveBeenCalled();
+    await settle(el);
+    expect(asked).toEqual(['Change the charge limit from 100 % to 80 %?']);
+    expect(hass.callService).toHaveBeenCalledTimes(1);
     expect(hass.callService).toHaveBeenCalledWith(
       'number',
       'set_value',
       { value: 80 },
       { entity_id: `number.${P}_charge_limit` },
     );
-    // Until the car confirms, the slider keeps the asked value.
     expect(slider(el).value).toBe('80');
+  });
+
+  it('sends nothing and goes back when cancelled', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-charge-limit', hass);
+    answer(el, false);
+    release(el, '80');
+    await settle(el);
+    expect(hass.callService).not.toHaveBeenCalled();
+    expect(slider(el).value).toBe('100');
+    expect(slider(el).disabled).toBe(false);
+    expect(el.shadowRoot!.querySelector('.note')!.textContent!.trim()).toBe('');
+  });
+
+  it('goes back to a limit the car has not confirmed yet when a next one is cancelled', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-charge-limit', hass);
+    let ok = true;
+    el.addEventListener('lmc-confirm', (e) => (e as CustomEvent<ConfirmDetail>).detail.resolve(ok));
+    release(el, '80');
+    await settle(el);
+    resetLock();
+    ok = false;
+    release(el, '60');
+    await settle(el);
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+    expect(slider(el).value).toBe('80');
+  });
+
+  it('does not ask when the slider is put back where it was', async () => {
+    const hass = fakeHass();
+    const el = await mount('lmc-charge-limit', hass);
+    const asked = answer(el, true);
+    slider(el).value = '80';
+    slider(el).dispatchEvent(new Event('input'));
+    release(el, '100');
+    await settle(el);
+    expect(asked).toEqual([]);
+    expect(hass.callService).not.toHaveBeenCalled();
   });
 
   it('renders nothing without a charge limit entity', async () => {

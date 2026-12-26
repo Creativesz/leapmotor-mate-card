@@ -37,6 +37,7 @@
   "confirm.open_trunk": "Kofferraum öffnen?",
   "confirm.open_windows": "Fenster öffnen?",
   "confirm.unlock_charge_cable": "Ladekabel entriegeln?",
+  "confirm.charge_limit": "Ladelimit von {from} auf {to} ändern?",
   "step.target_temp": "Temperatur {value}",
   "step.fan_level": "Gebläsestufe {value}",
   "step.recirculation": "Umluft {state}",
