@@ -8,6 +8,7 @@
   shadow under the car is gone here too, because the pictures have their own.
 - **Biscayne Ocean Drive is calmer**, like the full Biscayne theme: smaller corners, softer colours, a
   quieter sky and sun, and panels that let a little more of the sky through.
+- **New logo**, with the same car and battery ring.
 
 ## v0.14.0
 
