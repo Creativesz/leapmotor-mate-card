@@ -161,6 +161,12 @@ export class LeapmotorMateMiniCard extends LitElement {
   static styles = [
     cardSurface,
     css`
+      /* In the Clean style the mini card is one of the theme's own cards. */
+      ha-card {
+        background: var(--lmc-sky, var(--lmc-sky-default, none))
+          var(--lmc-bg, var(--lmc-panel-fill-all-default, var(--lmc-c-bg)));
+        box-shadow: var(--lmc-glow, var(--lmc-mini-shadow-default, var(--lmc-glow-default)));
+      }
       .message {
         padding: 16px;
       }

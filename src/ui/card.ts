@@ -183,7 +183,11 @@ export class LeapmotorMateCard extends LitElement {
     const res = resolveVehicle(hass, config);
     if (!res.ok) {
       const key = res.reason === 'multiple_devices' ? 'error.pick_device' : 'error.no_device';
-      return html`<ha-card style=${vars}><div class="message">${t(hass, key)}</div></ha-card>`;
+      return html`<ha-card style=${vars}>
+        <div class="panels">
+          <section class="panel message">${t(hass, key)}</section>
+        </div>
+      </ha-card>`;
     }
     this._watched = Object.values(res.entities);
     this._drawnAt = Date.now();
@@ -214,6 +218,18 @@ export class LeapmotorMateCard extends LitElement {
   static styles = [
     cardSurface,
     css`
+      /* A style may leave the drawing to its panels; without these the card draws itself. */
+      ha-card {
+        background: var(--lmc-sky, var(--lmc-sky-default, none))
+          var(--lmc-frame-fill-default, var(--lmc-c-bg));
+        border-width: var(--lmc-frame-border-default, var(--ha-card-border-width, 1px));
+        -webkit-backdrop-filter: var(
+          --lmc-frame-filter-default,
+          var(--ha-card-backdrop-filter, none)
+        );
+        backdrop-filter: var(--lmc-frame-filter-default, var(--ha-card-backdrop-filter, none));
+        overflow: var(--lmc-frame-overflow-default, hidden);
+      }
       .message {
         padding: 8px 4px;
       }
@@ -225,7 +241,7 @@ export class LeapmotorMateCard extends LitElement {
         gap: 12px;
       }
       .panels {
-        padding: 12px;
+        padding: var(--lmc-frame-pad-default, 12px);
       }
       .side {
         align-content: start;
@@ -236,14 +252,15 @@ export class LeapmotorMateCard extends LitElement {
         gap: 20px;
         min-width: 0;
         padding: 20px;
-        border: 1px solid var(--lmc-line);
-        border-radius: var(--lmc-c-radius-inner);
-        /* Solid, unless the style lets its sky shine through. */
-        background: color-mix(
-          in srgb,
-          var(--lmc-c-surface) var(--lmc-panel-fill-default, 100%),
-          transparent
+        border: var(--lmc-panel-border-default, 1px solid var(--lmc-line));
+        border-radius: var(--lmc-panel-radius-default, var(--lmc-c-radius-inner));
+        /* Solid, unless the style lets its sky or the dashboard shine through. */
+        background: var(
+          --lmc-panel-fill-all-default,
+          color-mix(in srgb, var(--lmc-c-surface) var(--lmc-panel-fill-default, 100%), transparent)
         );
+        -webkit-backdrop-filter: var(--lmc-panel-filter-default, none);
+        backdrop-filter: var(--lmc-panel-filter-default, none);
         box-shadow: var(--lmc-panel-edge-default, none);
       }
       @container (max-width: 399px) {
@@ -252,7 +269,7 @@ export class LeapmotorMateCard extends LitElement {
           gap: 8px;
         }
         .panels {
-          padding: 8px;
+          padding: var(--lmc-frame-pad-default, 8px);
         }
         .panel {
           padding: 16px;

@@ -75,8 +75,26 @@ describe('STYLES', () => {
     expect(styleVars({ ...base, style: 'mate' }, true)['--lmc-sky-default']).toBeUndefined();
   });
 
-  it('every style has the same corner radius as App', () => {
-    for (const st of Object.values(STYLES))
-      for (const pal of [st.light, st.dark]) expect(pal['--lmc-radius']).toBe('20px');
+  it('every style has the same corner radius as App, except Clean (from the theme) and Ocean Drive (as Biscayne)', () => {
+    for (const [name, st] of Object.entries(STYLES))
+      for (const pal of [st.light, st.dark])
+        if (name === 'clean') expect(pal['--lmc-radius']).toContain('var(--ha-card-border-radius');
+        else expect(pal['--lmc-radius']).toBe(name === 'ocean-drive' ? '14px' : '20px');
+  });
+
+  it('clean draws its panels as cards of the theme, and own colours still win', () => {
+    const cfg: LmcConfig = { ...base, style: 'clean' };
+    const vars = styleVars(cfg, true);
+    expect(vars['--lmc-panel-fill-all-default']).toBe(
+      'var(--lmc-surface, var(--ha-card-background, var(--card-background-color, #fff)))',
+    );
+    expect(vars['--lmc-panel-filter-default']).toContain('--ha-card-backdrop-filter');
+    expect(vars['--lmc-frame-fill-default']).toBe('var(--lmc-bg, transparent)');
+    expect(vars['--lmc-frame-pad-default']).toBe('0px');
+    const own = styleVars({ ...cfg, colors: { background: '#000000' } }, true);
+    expect(own['--lmc-bg']).toBe('#000000');
+    expect(own['--lmc-frame-pad-default']).toBeUndefined();
+    for (const style of ['mate', 'neon', 'app', 'ocean-drive'] as const)
+      expect(styleVars({ ...base, style }, true)['--lmc-frame-fill-default']).toBeUndefined();
   });
 });

@@ -1,22 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <title>Leapmotor Mate Card</title>
-  <rect width="256" height="256" rx="56" fill="#111c2e"/>
-  <!-- battery ring: a gauge that is mostly full, open at the bottom -->
-  <circle cx="128" cy="128" r="92" fill="none" stroke="#24324a" stroke-width="14"
-    stroke-linecap="round" stroke-dasharray="462 116" transform="rotate(115 128 128)"/>
-  <circle cx="128" cy="128" r="92" fill="none" stroke="#22c55e" stroke-width="14"
-    stroke-linecap="round" stroke-dasharray="370 208" transform="rotate(115 128 128)"/>
-  <!-- the car from above -->
-  <g transform="translate(128 128)">
-    <rect x="-34" y="-62" width="68" height="124" rx="30" fill="#e2e8f0"/>
-    <path d="M-25 -30 Q0 -40 25 -30 L20 -12 Q0 -17 -20 -12 Z" fill="#111c2e"/>
-    <rect x="-20" y="-6" width="40" height="34" rx="9" fill="#1e293b"/>
-    <path d="M-20 34 Q0 30 20 34 L23 46 Q0 41 -23 46 Z" fill="#111c2e"/>
-    <rect x="-41" y="-40" width="7" height="20" rx="3" fill="#94a3b8"/>
-    <rect x="34" y="-40" width="7" height="20" rx="3" fill="#94a3b8"/>
-    <rect x="-41" y="22" width="7" height="20" rx="3" fill="#94a3b8"/>
-    <rect x="34" y="22" width="7" height="20" rx="3" fill="#94a3b8"/>
-    <!-- a charge bolt on the roof -->
-    <path d="M3 -2 L-8 13 L-1 13 L-4 25 L8 9 L1 9 Z" fill="#22c55e"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>Leapmotor Mate Card</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1d3355"/><stop offset=".55" stop-color="#111c2e"/><stop offset="1" stop-color="#0b2b33"/></linearGradient>
+<linearGradient id="ring" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#14b8a6"/><stop offset=".5" stop-color="#22c55e"/><stop offset="1" stop-color="#a3f07a"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#b9c6d8"/></linearGradient>
+<linearGradient id="win" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2c4468"/><stop offset="1" stop-color="#0f1a2b"/></linearGradient>
+<linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+<clipPath id="sq"><path d="M256 0C470 0 512 42 512 256S470 512 256 512 0 470 0 256 42 0 256 0Z"/></clipPath></defs>
+<g clip-path="url(#sq)"><path fill="url(#bg)" d="M0 0H512V512H0z"/>
+<path d="M149.3 408.4A186 186 0 1 1 439.2 223.7" fill="none" stroke="#22c55e" stroke-width="26" stroke-linecap="round" opacity=".5" filter="url(#glow)"/>
+<path d="M149.3 408.4A186 186 0 1 1 362.7 408.4" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="28" stroke-linecap="round"/>
+<path d="M149.3 408.4A186 186 0 1 1 439.2 223.7" fill="none" stroke="url(#ring)" stroke-width="28" stroke-linecap="round"/>
+<circle cx="256" cy="256" r="150" fill="url(#gl)"/><circle cx="256" cy="256" r="148.500" fill="none" stroke="url(#rim)" stroke-width="3"/>
+<ellipse cx="256" cy="268" rx="76" ry="122" fill="#000" opacity=".45" filter="url(#glow)"/>
+<g transform="translate(256 256) scale(1.86)">
+<g fill="#8ea0b8"><rect x="-39" y="-42" width="8" height="21" rx="3.500"/><rect x="31" y="-42" width="8" height="21" rx="3.500"/><rect x="-39" y="21" width="8" height="21" rx="3.500"/><rect x="31" y="21" width="8" height="21" rx="3.500"/></g>
+<path fill="url(#body)" d="M0-63C22-63 33-54 34-34V38C34 55 24 63 0 63S-34 55-34 38V-34C-33-54-22-63 0-63Z"/>
+<path fill="url(#win)" d="M-25-29Q0-40 25-29L20-11Q0-16-20-11Z"/><rect x="-20" y="-6" width="40" height="36" rx="9" fill="url(#win)"/>
+<path fill="url(#win)" d="M-20 36Q0 32 20 36L23 48Q0 44-23 48Z"/>
+<path fill="#4ade80" d="M4-2L-9 14H-1L-4 27L9 9.500H1Z"/></g></g></svg>
